@@ -1,0 +1,8 @@
+{
+  "candidate": 20,
+  "sameProcessNativeBackAndReopen": true,
+  "cameraDelegateReused": true,
+  "bothActualCameraAndDecoded720": true,
+  "cameraImagesSaved": false,
+  "exactSymmetricReadWhileAudioVideoActive": true
+}

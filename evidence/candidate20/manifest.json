@@ -1,0 +1,20 @@
+{
+  "candidate": 20,
+  "sourceSHA256": {
+    "specs/t27os/local_comms_ui.t27": "078b58685b71d5b3c82ff7d293151d52f50d8dd5591e2b8ff331cac50de9a972",
+    "specs/t27os/local_comms_bridge.t27": "78f99480831a39a34583d433130675d00c9d78281c89d963a7c7567f8e4a60f9",
+    "specs/t27os/call_session.t27": "2a55255e8637e53c81a81bc73eb20f2ecaa2bd8e3b27adc52986c9d8bb65ffbb",
+    "specs/t27os/call_video.t27": "a5faca9f72bc2d8c12c261be43ca42419d56bac8956677ff6dfaefcfb6763d3d",
+    "specs/t27os/call_vt.t27": "9cc0c00e87d07a962e9e1d21001e95127e571ec51763e10860cbc9c6b9dc932a",
+    "specs/t27os/glass_window.t27": "993c91d8951e5e232079e9ccf6e4999faf098ecd5ed6bb92eb9ca2ce0897b35c",
+    "specs/t27os/call_h264.t27": "17616aa8f7beddd3c9807c1dd22ecc08c8a576814496b48419fc067cb5b7e9ac",
+    "specs/t27os/chat_host.t27": "9776f00390f61304f5303ef3eb0adf1c032fad05b2dacee53cb50b39ea1221eb",
+    "specs/t27os/editors.t27": "4415588045bbf555886fe8f58392626fd4b5d20759b7ae2d6fe75fa5329f1cac",
+    "specs/t27os/mesh_native.t27": "98cc020cf7348940f1f15871b885af90ff61689694a7ffeff04dfdf132f6f969"
+  },
+  "priorImmutablePublicCandidate13Commit": "44f136db9626b5df0cf1fe45316fd791a172223c",
+  "compilerSHA256": "99ce538a63d2f551655863dcd42fef0eb83174e4f958aabd21b261f976a91777",
+  "ordinaryZIPsha256": "00612874a63c73fc27e4ef1af951ec15ca048ebb70c7a847a3c63ba781ff73a6",
+  "state": "physical mandatory checks PASS, installed both; independent Astra review PASS 2026-12-01",
+  "iOS": "not rebuilt or released"
+}

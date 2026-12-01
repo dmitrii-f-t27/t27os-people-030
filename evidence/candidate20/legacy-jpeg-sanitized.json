@@ -1,0 +1,13 @@
+{
+  "candidate": 20,
+  "oldPeer": "final13 instrumentation-only legacy JPEG",
+  "genuineOldCameraJPEGFrames": 30,
+  "newPeerNegotiatedMode": 2,
+  "actualNewPeerRemotePixels": [
+    320,
+    240
+  ],
+  "actualNewPeerPaints": 27,
+  "audioActiveBoth": true,
+  "cameraImagesSaved": false
+}

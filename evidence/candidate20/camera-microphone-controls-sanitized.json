@@ -1,0 +1,9 @@
+{
+  "candidate": 20,
+  "passed": true,
+  "realCameraOffStopsRawCallbacksAndClearsOwnImage": true,
+  "cameraOnRestoresNewRawAndRemoteDecodedFrames": true,
+  "muteProducesMutedFramesAndUnmuteRestoresNonzeroPlayback": true,
+  "callRemainsActive": true,
+  "cameraImagesSaved": false
+}

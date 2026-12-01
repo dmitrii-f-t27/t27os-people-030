@@ -1,0 +1,6 @@
+PASS mounted_native_view_pauses_only_hidden_dashboard
+PASS native_content_owns_cursor_and_shell_restores_on_exit
+PASS host_geometry_updates_only_on_change_or_new_controller
+PeopleShellMediaProbe: runtime asserts 10
+PeopleShellMediaProbe: ct-verified 0
+PeopleShellMediaProbe: 3 passed, 0 failed, 3 total

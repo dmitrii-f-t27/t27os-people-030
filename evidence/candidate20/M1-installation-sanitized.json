@@ -1,0 +1,11 @@
+{
+  "candidate": 20,
+  "hostAlias": "M1",
+  "oldExecutableSHA256": "e34dca5430749ed54f644e55cdf3325e33d7eaab40ce44a9b610c9c59c972374",
+  "newExecutableSHA256": "503ae86b4549e7771d70a93f9a27d16f0c34a3dcb48072f6704cc2fb307bddcc",
+  "ordinaryBundleIdentifier": "ai.t27.os",
+  "strictDeepVerification": true,
+  "oldBundlePreserved": true,
+  "profilesAndKeychainUntouched": true,
+  "noRunningOrdinaryMainAtInstall": true
+}

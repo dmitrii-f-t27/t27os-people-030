@@ -1,0 +1,7 @@
+PASS missing_encoder_callback_must_not_advertise_encoding
+PASS missing_close_callback_must_not_leak_a_decoder
+PASS complete_callback_sets_are_eligible
+PASS every_decoder_callback_is_required
+CodecCallbackInitProbe: runtime asserts 7
+CodecCallbackInitProbe: ct-verified 0
+CodecCallbackInitProbe: 4 passed, 0 failed, 4 total

@@ -1,0 +1,20 @@
+{
+  "publicUpstream": "https://github.com/Trinity-S-AI-DNA/t27",
+  "publicBaseCommit": "1df5fbebf7a3d2f02d6a51e07854b78af902ae39",
+  "integratedBaselineTree": "a00c379e0f5d57c3999c2dbd87cbea4d50221dea",
+  "baselineReconstruction": "git apply --index reconstruction/INTEGRATED-BASE.patch; git write-tree => integratedBaselineTree",
+  "verification": "2026-12-01: fresh temporary index reconstructed exact public base plus all three distributed patches; all three tree hashes matched; all ten public source SHA256 values matched index, including seven authoritative candidate20 sources",
+  "finalDelta": "SOURCE-UX.patch (candidate13 six paths), then SOURCE-VIDEO.patch (candidate20 seven paths); ten supplied source paths in union",
+  "attribution": "Inherited upstream and integrated baseline retain original authorship and license. This release records scoped owner-authorized derivative work, not newly authored inherited tree.",
+  "upstreamStatus": "Not merged. This independent source distribution grants no canonical path-write permission. Protected keys remain owner-only; host registry prerequisites remain binding.",
+  "finalReconstructedTree": "4f213204a043c2cf273d33b0e8c57b64f7d31814",
+  "allSixFinalIndexHashesMatch": true,
+  "candidate": 20,
+  "candidate13ReconstructedTree": "31cebc84f606bcd53b6fd4424343f1d16b4295e7",
+  "allTenFinalIndexHashesMatch": true,
+  "patchSHA256": {
+    "INTEGRATED-BASE.patch": "ceb61112843715e60592c05dd019afd1a39e3fbc85f2e5676034b33a908424e2",
+    "SOURCE-UX.patch": "20270c43f5c2f63cd7296ec98ad965ca07a6618dad9e2ce9b05ec9780a28f698",
+    "SOURCE-VIDEO.patch": "074587b8920669b668aa5a82486bc92bdb076a4ac98fcfa431c2ed6407a1085a"
+  }
+}

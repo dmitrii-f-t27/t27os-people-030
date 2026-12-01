@@ -1,0 +1,7 @@
+PASS local_camera_can_use_its_bound_h264_encoder
+PASS local_receive_only_can_advertise_its_bound_decoder
+PASS legacy_nonlocal_codec_behavior_is_preserved
+PASS explicit_synthetic_and_missing_codecs_do_not_negotiate_h264
+PeopleLocalCodecProbe: runtime asserts 9
+PeopleLocalCodecProbe: ct-verified 0
+PeopleLocalCodecProbe: 4 passed, 0 failed, 4 total

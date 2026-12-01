@@ -1,0 +1,15 @@
+{
+  "scope": "retrospective exact candidate19 authenticated feedback trace replay, executed after candidate20; not old-app live run",
+  "currentPolicy": {
+    "exit": 0,
+    "passed": 2,
+    "failed": 0
+  },
+  "frozen13Policy": {
+    "exit": 1,
+    "passed": 26,
+    "failed": 1,
+    "failedCase": "retrospective_endpoint_1_recorded_healthy_lan_should_keep_hd"
+  },
+  "sourcePolicyUnchangedBetween19And20": true
+}
