@@ -1,0 +1,5 @@
+FAIL native_presentation_should_not_resample_decoded_thirty_hz: assert failed at line 18 (assert)
+PASS native_tick_can_take_each_newest_frame
+PeoplePresentationJitterProbe: runtime asserts 2
+PeoplePresentationJitterProbe: ct-verified 0
+PeoplePresentationJitterProbe: 1 passed, 1 failed, 2 total

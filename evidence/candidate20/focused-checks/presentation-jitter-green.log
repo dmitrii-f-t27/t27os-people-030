@@ -1,0 +1,5 @@
+PASS native_presentation_should_not_resample_decoded_thirty_hz
+PASS native_tick_can_take_each_newest_frame
+PeoplePresentationJitterProbe: runtime asserts 2
+PeoplePresentationJitterProbe: ct-verified 0
+PeoplePresentationJitterProbe: 2 passed, 0 failed, 2 total

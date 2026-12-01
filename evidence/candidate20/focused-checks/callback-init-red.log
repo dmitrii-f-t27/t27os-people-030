@@ -1,0 +1,6 @@
+FAIL missing_encoder_callback_must_not_advertise_encoding: assert failed at line 4 (assert)
+FAIL missing_close_callback_must_not_leak_a_decoder: assert failed at line 5 (assert)
+PASS complete_callback_sets_are_eligible
+CodecCallbackInitProbe: runtime asserts 4
+CodecCallbackInitProbe: ct-verified 0
+CodecCallbackInitProbe: 1 passed, 2 failed, 3 total

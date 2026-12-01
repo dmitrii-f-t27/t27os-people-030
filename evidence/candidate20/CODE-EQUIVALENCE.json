@@ -1,0 +1,16 @@
+{
+  "candidate": 20,
+  "sameCompiledInstructions": true,
+  "roles": {
+    "ordinary": {
+      "wholeSignedExecutableSHA256": "503ae86b4549e7771d70a93f9a27d16f0c34a3dcb48072f6704cc2fb307bddcc",
+      "textBytes": 2253652,
+      "textSHA256": "13aba25033c75cc313cc8d08ca5b013a0e2fed24b9618c1bd34da133084ced4f"
+    },
+    "QA": {
+      "wholeSignedExecutableSHA256": "12d98289b849fd306e60047ec46288348ba2d1b08c08282307d0f7496efd42cd",
+      "textBytes": 2253652,
+      "textSHA256": "13aba25033c75cc313cc8d08ca5b013a0e2fed24b9618c1bd34da133084ced4f"
+    }
+  }
+}

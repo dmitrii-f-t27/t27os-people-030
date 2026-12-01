@@ -1,0 +1,47 @@
+{
+  "candidate": 20,
+  "UI": {
+    "tests": 23,
+    "runtimeAssertions": 135,
+    "compileTimeVerified": 2,
+    "sameUIObjectAs19": true
+  },
+  "bridge": {
+    "tests": 9,
+    "runtimeAssertions": 47
+  },
+  "H264": {
+    "tests": 31,
+    "runtimeAssertions": 226,
+    "sourceUnchangedSince18": true
+  },
+  "VideoToolbox": {
+    "tests": 3,
+    "runtimeAssertions": 15
+  },
+  "localCodecFocused": {
+    "tests": 4,
+    "runtimeAssertions": 9
+  },
+  "standaloneFullCameraAndSessionHarness": "inherited test-lowering blockers reproduced; not reported green",
+  "realPhysicalFinal": "see final20 whitelisted receipts",
+  "artificialPhysicalPacketLoss": "not executed: active-call guard refused injector; removed before final",
+  "logSHA256": {
+    "local-codec-red.log": "188f0404c65bb08786ee42d1477bf53476ac499e33d47c9331f8388c0f577db8",
+    "local-codec-green.log": "c2089d2cd6c872fc6608d92224b609e0c25da6cc46c823be4a93a004f2563503",
+    "callback-init-red.log": "ccbdaf787953492c1f9c737432735f0c47d104e3927e112029f96b6c5241518e",
+    "callback-init-green.log": "890e545d291ca062767675c377cf7ffeb47efa3f4eccca1ffd5c81987b154291",
+    "feedback-window-red.log": "ec978965f19965f6fc8da10375bf8b293c9f98b3c2d636e4a0db3a3207f5e35a",
+    "feedback-window-green.log": "a42c14220eba4e12713aa0ce500c19b37ca40f975d08b43b3db88d17b3f84b6b",
+    "presentation-jitter-first-fixture-not-reproduced.log": "109365ce86661db093fec6ea6a53aed2e9c23f3e941b57d6cb652aba461d6d09",
+    "presentation-jitter-red.log": "994f4f13e4065a5d58cd85f9e07db626f0fe41d92a0b4328465ecdad7d9b73c8",
+    "presentation-jitter-green.log": "109365ce86661db093fec6ea6a53aed2e9c23f3e941b57d6cb652aba461d6d09",
+    "adaptation-recovery-red.log": "618221969e290a98da4c86fd9aaafabe1375d0f57e561cff15dd2b459f0ce066",
+    "adaptation-recovery-green.log": "d17654ce170b76f69de8e562c3058150937aa6c6953586a396006a69532ac3b4",
+    "shell-media-green.log": "e29a6806c0537a5274b173b9d9ab6a815ed699509526bfde080fb66863fb4f68",
+    "h26418-tests.log": "ee5f32d37eef4d2b4e6acf63867467e4c4739a8c0695f1af181433fe11b50942",
+    "ui19-tests.log": "7cba27319d23bad5fc083083beb623946086208a3a82959c84ce51775797257e",
+    "bridge20-tests.log": "216b8b6b4567c6b04aa47eed81d07b20ce6819db1d2045a8cc252faed1b6a716",
+    "vt-tests.log": "2c3252c8480f0e43c4e8561dc78a13958971d0871022b9e2902e008d91758579"
+  }
+}

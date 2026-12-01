@@ -1,3 +1,10 @@
+fn sc_video_codec_enable(p:u64,on:bool)->bool { return @extern("sc_video_codec_enable"); }
+fn sc_video_pixel(p:u64,own:bool)->u64 { return @extern("sc_video_pixel"); }
+fn lu_pixel_release(pb:u64)->void { @extern("CVPixelBufferRelease"); }
+fn lu_pixel_width(pb:u64)->u64 { return @extern("CVPixelBufferGetWidth"); }
+fn lu_pixel_height(pb:u64)->u64 { return @extern("CVPixelBufferGetHeight"); }
+fn lu_pixel_image(pb:u64,options:u64,out:[1]u64)->i32 { return @extern("VTCreateCGImageFromCVPixelBuffer"); }
+fn lu_cg_release(cg:u64)->void { @extern("CGImageRelease"); }
 fn mn_open(root:u64,port:u64,net:u64,ip:u64)->u64{return @extern("mn_open");}
 fn mn_close(p:u64)->void{@extern("mn_close");}
 fn mn_active(p:u64,on:bool)->bool{return @extern("mn_active");}
@@ -414,11 +421,11 @@ fn lu_build(self:u64,parent:u64,mobile:bool)->void {
     if(!mobile) { lu_m1(lu_get(self,348),lu_sel("setState:"),1); }
     lu_field(self,parent,104,"Friend IPv4 (filled by contact card)","",1460.0,false);
     lu_field(self,parent,105,"Friend chat port (filled by contact card)","",1500.0,false);
-    lu_field(self,parent,106,"\xd0\x9e\xd1\x82\xd0\xba\xd1\x80\xd1\x8b\xd1\x82\xd0\xb0\xd1\x8f\x20\xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd0\xb0\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82\xd0\xb0","",204.0,true);
+    lu_field(self,parent,106,"Public contact card","",204.0,true);
     lu_button(self,parent,"Copy own public card",13,16.0,244.0,176.0);
     lu_button(self,parent,"Pair pasted card",1,198.0,244.0,174.0);
     lu_label(self,parent,103,"Opening app-owned identity...",286.0,82.0);
-    lu_button(self,parent,"\xd0\x9f\xd0\xbe\xd0\xb4\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c \xd1\x87\xd0\xb0\xd1\x82",2,16.0,372.0,176.0);
+    lu_button(self,parent,"Connect chat",2,16.0,372.0,176.0);
     lu_button(self,parent,"Answer chat",3,198.0,372.0,174.0);
     lu_button(self,parent,"Chat codes match",4,16.0,412.0,176.0);
     lu_button(self,parent,"Codes differ",5,198.0,412.0,174.0);
@@ -433,7 +440,7 @@ fn lu_build(self:u64,parent:u64,mobile:bool)->void {
     lu_mark(log,901,160);lu_mark(log,902,5760);
     lu_set(self,107,log,1);
     lu_m1(parent,lu_sel("addSubview:"),log);
-    lu_field(self,parent,108,"\xd0\xa1\xd0\xbe\xd0\xbe\xd0\xb1\xd1\x89\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5\x2e\x2e\x2e","",780.0,false);
+    lu_field(self,parent,108,"Message...","",780.0,false);
     lu_button(self,parent,"Send encrypted message",12,16.0,820.0,356.0);
     if(lu_qa()) {
         lu_button(self,parent,"Owner relay A",16,16.0,1450.0,112.0);
@@ -485,6 +492,7 @@ fn lu_build(self:u64,parent:u64,mobile:bool)->void {
     const base:u64=lu_qa_port(mobile,identity_mode);lu_mark(self,2030,base);
     const ctx:u64=sc_open_report(base,identity_mode==1,path,diagnostic);
     lu_mark(self,102,ctx);
+    if(!mobile and ctx!=0){ sc_video_codec_enable(ctx,true); }
     if(mobile) {
         const url:u64=lu_m2(lu_cls("NSURL"),lu_sel("fileURLWithPath:isDirectory:"),path,1);
         const key:u64=lu_option("NSURLIsExcludedFromBackupKey");
@@ -853,24 +861,12 @@ fn lu_code_text(code:u64,out:[]u8)->usize {
     return 6;
 }
 fn lu_render(self:u64)->void {
+    if(lu_val(self,116)==1){
+        const metrics:u64=lu_video_metrics_state(self,true);
+        lu_mark(metrics,99,lu_val(metrics,99)+1);
+    }
     const p:u64=lu_ctx(self);
-    const serial:u64=sc_video_stat(p,18);
-    if(serial!=0 and serial!=lu_val(self,124) and sc_state(p,true)==4) {
-        const data:u64=sc_video_data(p);
-        if(data!=0) {
-            const image:u64=lu_auto(lu_m1(lu_m0(lu_cls(if(lu_mobile(self)) "UIImage" else "NSImage"),lu_sel("alloc")),lu_sel("initWithData:"),data));
-            if(image!=0) {
-                lu_m1(lu_get(self,123),lu_sel("setImage:"),image);
-                lu_mark(self,124,serial);
-            }
-            lu_release(data);
-        }
-    }
-    if(sc_state(p,true)!=4) {
-        lu_m1(lu_get(self,2031),lu_sel("setImage:"),0);
-        lu_mark(self,124,0);
-        lu_m1(lu_get(self,123),lu_sel("setImage:"),0);
-    }
+    if(lu_mobile(self)){ lu_legacy_video_render(self); }
     const chat:u32=sc_state(p,false);
     const audio:u32=sc_state(p,true);
     const cc:u64=sc_code(p,false);
@@ -895,7 +891,7 @@ fn lu_render(self:u64)->void {
         lu_m1(status,lu_sel("appendString:"),error);
         lu_m1(status,lu_sel("appendString:"),lu_cf("\n"));
     }
-    lu_m1(status,lu_sel("appendString:"),lu_cf(if(chat==4) "Chat verified / encrypted" else if(chat==3) "Chat: compare both devices" else if(chat==2) "Incoming chat - Answer or Decline" else if(chat==1) "\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd1\x8f\xd0\xb5\xd0\xbc \xd1\x87\xd0\xb0\xd1\x82" else "Chat idle / ended"));
+    lu_m1(status,lu_sel("appendString:"),lu_cf(if(chat==4) "Chat verified / encrypted" else if(chat==3) "Chat: compare both devices" else if(chat==2) "Incoming chat - Answer or Decline" else if(chat==1) "Connecting chat" else "Chat idle / ended"));
     if(sc_stat(p,true,136)==1) {
         lu_m1(status,lu_sel("appendString:"),lu_cf("\nListening only: microphone off; silence sent as keepalive."));
     }
@@ -959,7 +955,7 @@ pub fn lu_tick(self:u64,command:u64,timer:u64)->void {
     sc_tick(p);
     if(lu_val(self,2000)==1){
         if(sc_state(p,true)==4){
-            if(lu_val(self,LP_CALL_STARTED)==0){lu_mark(self,LP_CALL_STARTED,lu_people_now());}
+            if(lu_val(self,LP_CALL_STARTED)==0){lu_mark(self,LP_CALL_STARTED,lu_people_now());lu_video_metrics_reset(self);}
         }
         else{lu_mark(self,LP_CALL_STARTED,0);lu_mark(self,LP_REMOTE_SERIAL,0);lu_mark(self,LP_REMOTE_SEEN,0);}
         lu_people_auto_tick(self);
@@ -972,13 +968,16 @@ pub fn lu_tick(self:u64,command:u64,timer:u64)->void {
     }
     if(sc_state(p,true)==0 or sc_state(p,true)>=5) {
         lu_mark(self,140,0);
-        lu_mark(self,124,0);
-        lu_m1(lu_get(self,123),lu_sel("setImage:"),0);
+        if(lu_mobile(self)){
+            lu_mark(self,124,0);
+            lu_m1(lu_get(self,123),lu_sel("setImage:"),0);
+        }
         lu_audio_deactivate(self);
     }
     if(lu_mobile(self)) {
         lu_idle(self,lu_val(self,115)==1 and (sc_state(p,true)==4 or lu_val(self,116)==1));
     }
+    if(!lu_mobile(self)){ lu_video_present(self); }
     const tick:u64=lu_val(self,112)+1;
     lu_mark(self,112,tick);
     if(tick%30==0) {
@@ -1051,6 +1050,8 @@ fn lu_record(d:u64,k:[]const u8,n:u64)->void {
     lu_m2(d,lu_sel("setObject:forKey:"),lu_m1(lu_cls("NSNumber"),lu_sel("numberWithUnsignedLongLong:"),n),lu_cf(k));
 }
 fn lu_report(self:u64)->void {
+    const writer:u64=lu_qa_writer(self);
+    if(lu_val(writer,1)!=0){ return; }
     const p:u64=lu_ctx(self);
     const d:u64=lu_new("NSMutableDictionary");
     lu_m2(d,lu_sel("setObject:forKey:"),lu_cf(if(lu_mobile(self)) "UIKit" else "AppKit"),lu_cf("nativePlatform"));
@@ -1123,6 +1124,64 @@ fn lu_report(self:u64)->void {
     lu_record(d,"videoFramesSent",sc_video_stat(p,9));
     lu_record(d,"videoRemoteFrame",sc_video_stat(p,8));
     lu_record(d,"videoNativeRenderedSerial",lu_val(self,124));
+    lu_record(d,"videoCaptureWidth",sc_stat(p,true,139));
+    lu_record(d,"videoCaptureHeight",sc_stat(p,true,140));
+    lu_record(d,"videoCaptureFPS30",sc_stat(p,true,141));
+    lu_record(d,"videoCaptureFrames",sc_stat(p,true,143));
+    lu_record(d,"videoEncoderFrames",sc_stat(p,true,144));
+    lu_record(d,"videoCameraCodec",sc_stat(p,true,145));
+    lu_record(d,"videoEncodeFailures",sc_stat(p,true,146));
+    lu_record(d,"videoDecoderFrames",sc_stat(p,true,147));
+    lu_record(d,"videoDecodeErrors",sc_stat(p,true,148));
+    lu_record(d,"videoEncoderQueue",sc_stat(p,true,150));
+    lu_record(d,"videoDecoderQueue",sc_stat(p,true,151));
+    lu_record(d,"videoDecoderBound",sc_stat(p,true,153));
+    lu_record(d,"videoEncoderBound",sc_stat(p,true,154));
+    lu_record(d,"videoH264Enabled",sc_stat(p,true,156));
+    lu_record(d,"videoNegotiatedMode",sc_stat(p,true,309));
+    lu_record(d,"videoEncodedWidth",sc_stat(p,true,307));
+    lu_record(d,"videoEncodedHeight",sc_stat(p,true,308));
+    lu_record(d,"videoDecodedWidth",sc_stat(p,true,305));
+    lu_record(d,"videoDecodedHeight",sc_stat(p,true,306));
+    lu_record(d,"videoNetworkRXFPS",sc_stat(p,true,300));
+    lu_record(d,"videoNetworkTXFPS",sc_stat(p,true,302));
+    lu_record(d,"videoWireKbps",sc_stat(p,true,304));
+    lu_record(d,"videoRung",sc_stat(p,true,310));
+    lu_record(d,"videoTargetKbps",sc_stat(p,true,311));
+    lu_video_trace_report(d,p);
+    lu_record(d,"videoReportsSent",sc_stat(p,true,320));
+    lu_record(d,"videoReportsReceived",sc_stat(p,true,321));
+    lu_record(d,"videoLastReportUnderruns",sc_stat(p,true,337));
+    lu_record(d,"videoLastReportSpanMS",sc_stat(p,true,338));
+    lu_record(d,"videoLastReportLost",sc_stat(p,true,339));
+    lu_record(d,"videoFramesLost",sc_stat(p,true,315));
+    lu_record(d,"videoFramesHeld",sc_stat(p,true,316));
+    lu_record(d,"videoFramesStale",sc_stat(p,true,324));
+    lu_record(d,"videoBucketHolds",sc_stat(p,true,326));
+    lu_record(d,"videoDecoderBusy",sc_stat(p,true,328));
+    lu_record(d,"videoReceiveRefused",sc_stat(p,true,331));
+    lu_record(d,"videoPeerFPS",sc_stat(p,true,332));
+    lu_record(d,"videoAdaptationSteps",sc_stat(p,true,333));
+    lu_record(d,"videoTransportSendErrors",sc_stat(p,true,334));
+    lu_record(d,"audioOutputUnderruns",sc_stat(p,true,1004));
+    lu_record(d,"chromeRenderCount",lu_val(lu_video_metrics_state(self,false),99));
+    lu_record(d,"videoImageProbe",lu_val(lu_video_metrics_state(self,false),98));
+    lu_record(d,"remotePaintCount",lu_video_metric(self,false,0));
+    lu_record(d,"remotePaintWidth",lu_video_metric(self,false,1));
+    lu_record(d,"remotePaintHeight",lu_video_metric(self,false,2));
+    lu_record(d,"remotePaintFirstUS",lu_video_metric(self,false,3));
+    lu_record(d,"remotePaintLastUS",lu_video_metric(self,false,4));
+    lu_record(d,"remotePaintMaxGapUS",lu_video_metric(self,false,5));
+    lu_record(d,"remotePaint720Count",lu_val(lu_video_metrics_state(self,false),20));
+    lu_record(d,"remotePaint480Count",lu_val(lu_video_metrics_state(self,false),21));
+    lu_record(d,"remotePaint360Count",lu_val(lu_video_metrics_state(self,false),22));
+    lu_record(d,"remotePaintOtherCount",lu_val(lu_video_metrics_state(self,false),23));
+    lu_record(d,"selfPaintCount",lu_video_metric(self,true,0));
+    lu_record(d,"selfPaintWidth",lu_video_metric(self,true,1));
+    lu_record(d,"selfPaintHeight",lu_video_metric(self,true,2));
+    lu_record(d,"selfPaintFirstUS",lu_video_metric(self,true,3));
+    lu_record(d,"selfPaintLastUS",lu_video_metric(self,true,4));
+    lu_record(d,"selfPaintMaxGapUS",lu_video_metric(self,true,5));
     lu_record(d,"videoCameraFrames",sc_video_stat(p,14));
     lu_record(d,"videoSource",sc_stat(p,true,131));
     lu_record(d,"cameraAuthorization",sc_camera_authorization());
@@ -1167,7 +1226,7 @@ fn lu_report(self:u64)->void {
     }
     const data:u64=lu_m3(lu_cls("NSJSONSerialization"),lu_sel("dataWithJSONObject:options:error:"),d,1,0);
     const file:u64=lu_m1(lu_get(self,109),lu_sel("stringByAppendingPathComponent:"),lu_cf("qa-status.json"));
-    lu_m2(data,lu_sel("writeToFile:atomically:"),file,1);
+    lu_qa_write(writer,data,file);
 }
 fn lu_control(self:u64)->void {
     const path:u64=lu_m1(lu_get(self,109),lu_sel("stringByAppendingPathComponent:"),lu_cf("qa-control.plist"));
@@ -1176,7 +1235,13 @@ fn lu_control(self:u64)->void {
     if(seq!=0 and seq!=lu_val(self,113)) {
         lu_mark(self,113,seq);
         const action:u64=lu_m0(lu_m1(d,lu_sel("objectForKey:"),lu_cf("action")),lu_sel("unsignedLongLongValue"));
-        if(action==21) {
+        if(action==68) {
+            lu_video_metrics_reset(self);
+        }
+        else if(action==69){
+            lu_mark(lu_video_metrics_state(self,true),98,lu_video_image_probe());
+        }
+        else if(action==21) {
             sc_qa_target(lu_ctx(self),if(lu_mobile(self)) 50002 else 50001,if(lu_mobile(self)) 50001 else 50002,if(lu_mobile(self)) 49901 else 49902);
         }
         else if(action==22) {
@@ -1779,7 +1844,7 @@ fn lu_people_save_contact(self:u64,card:u64)->void {
     lu_m2(entry,lu_sel("setObject:forKey:"),identity,lu_cf("identity"));
     lu_m2(entry,lu_sel("setObject:forKey:"),card,lu_cf("card"));
     const name:u64=lu_string(self,lu_get(self,2014));
-    lu_m2(entry,lu_sel("setObject:forKey:"),if(lu_m0(name,lu_sel("length"))>0) name else lu_cf("\xd0\x9a\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82"),lu_cf("name"));
+    lu_m2(entry,lu_sel("setObject:forKey:"),if(lu_m0(name,lu_sel("length"))>0) name else lu_cf("Contact"),lu_cf("name"));
     lu_m2(entry,lu_sel("setObject:forKey:"),lu_m1(lu_cls("NSNumber"),lu_sel("numberWithUnsignedLongLong:"),lu_val(self,LP_PREFERRED)),lu_cf("route"));
     lu_m1(cards,lu_sel("addObject:"),entry);
     lu_mark(self,2012,lu_m0(cards,lu_sel("count")));
@@ -1819,31 +1884,31 @@ fn lu_people_build(self:u64,parent:u64)->void {
     }
     lu_m1(lu_get(self,2001),lu_sel("setHasVerticalScroller:"),0);
     lu_m1(lu_get(self,2001),lu_sel("setDrawsBackground:"),0);
-    lu_label(self,parent,2020,"\xd0\x9b\xd1\x8e\xd0\xb4\xd0\xb8",16.0,32.0);
+    lu_label(self,parent,2020,"People",16.0,32.0);
     lu_m1(lu_get(self,2020),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("boldSystemFontOfSize:"),22.0));
-    lu_field(self,parent,2015,"\xd0\x9f\xd0\xbe\xd0\xb8\xd1\x81\xd0\xba","",60.0,false);
-    lu_field(self,parent,2014,"\xd0\x98\xd0\xbc\xd1\x8f\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82\xd0\xb0","",100.0,false);
-    lu_field(self,parent,2021,"\xd0\x9c\xd0\xbe\xd1\x91\x20\xd0\xb8\xd0\xbc\xd1\x8f","",100.0,false);
-    lu_button(self,parent,"\xd0\x90\xd0\xb2\xd1\x82\xd0\xbe",57,16.0,196.0,100.0);
-    lu_button(self,parent,"\xd0\x94\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd1\x8b\xd0\xb5\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0",65,16.0,600.0,280.0);
-    lu_button(self,parent,"\xd0\xa7\xd0\xb0\xd1\x82",66,16.0,600.0,100.0);
-    lu_button(self,parent,"\xd0\xa1\xd0\xba\xd0\xbe\xd0\xbf\xd0\xb8\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb0\xd1\x82\xd1\x8c\x20\xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd1\x83\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0",67,16.0,108.0,280.0);
-    lu_button(self,parent,"\xd0\x94\xd0\xbe\xd0\xbf\xd0\xbe\xd0\xbb\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xbe",70,16.0,16.0,170.0);
+    lu_field(self,parent,2015,"Search","",60.0,false);
+    lu_field(self,parent,2014,"Contact name","",100.0,false);
+    lu_field(self,parent,2021,"My name","",100.0,false);
+    lu_button(self,parent,"Auto",57,16.0,196.0,100.0);
+    lu_button(self,parent,"Trusted devices",65,16.0,600.0,280.0);
+    lu_button(self,parent,"Chat",66,16.0,600.0,100.0);
+    lu_button(self,parent,"Copy device card",67,16.0,108.0,280.0);
+    lu_button(self,parent,"Advanced",70,16.0,16.0,170.0);
     lu_button(self,parent,"+",60,210.0,16.0,34.0);
-    lu_button(self,parent,"\xd0\x9f\xd0\xbe\xd0\xb4\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5",61,600.0,16.0,120.0);
-    lu_button(self,parent,"\xd0\x9d\xd0\xb0\xd0\xb7\xd0\xb0\xd0\xb4\x20\xd0\xb2\x20\xd1\x87\xd0\xb0\xd1\x82",62,600.0,16.0,120.0);
-    lu_button(self,parent,"\xd0\xa1\xd0\xbe\xd1\x85\xd1\x80\xd0\xb0\xd0\xbd\xd0\xb8\xd1\x82\xd1\x8c\x20\xd0\xb8\xd0\xbc\xd1\x8f",63,16.0,100.0,180.0);
-    lu_button(self,parent,"\xd0\x9c\xd0\xbe\xd1\x8f\x20\xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd0\xb0",64,16.0,100.0,180.0);
-    lu_label(self,parent,2022,"\xd0\x92\xd1\x8b\xd0\xb1\xd0\xb5\xd1\x80\xd0\xb8\xd1\x82\xd0\xb5\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82",16.0,32.0);
-    lu_label(self,parent,2023,"\xd0\x94\xd0\xbe\xd0\xb1\xd0\xb0\xd0\xb2\xd1\x8c\xd1\x82\xd0\xb5\x20\xd0\xbe\xd1\x82\xd0\xba\xd1\x80\xd1\x8b\xd1\x82\xd1\x83\xd1\x8e\x20\xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd1\x83\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82\xd0\xb0\x2e",50.0,44.0);
+    lu_button(self,parent,"Connection",61,600.0,16.0,120.0);
+    lu_button(self,parent,"Back to chat",62,600.0,16.0,120.0);
+    lu_button(self,parent,"Save name",63,16.0,100.0,180.0);
+    lu_button(self,parent,"My card",64,16.0,100.0,180.0);
+    lu_label(self,parent,2022,"Select a contact",16.0,32.0);
+    lu_label(self,parent,2023,"Add a public contact card.",50.0,44.0);
     lu_label(self,parent,2024,"",100.0,50.0);
-    lu_label(self,parent,2025,"\xd0\x9f\xd0\xbe\xd0\xb4\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5",16.0,32.0);
+    lu_label(self,parent,2025,"Connection",16.0,32.0);
     lu_label(self,parent,2050,"",250.0,82.0);
     lu_label(self,parent,2051,"",480.0,52.0);
     lu_m1(lu_get(self,2050),lu_sel("setAlignment:"),1);
     lu_m1(lu_get(self,2050),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),24.0));
     lu_m1(lu_get(self,357),lu_sel("setButtonType:"),4);
-    lu_label(self,parent,2026,"\xd0\x9f\xd1\x80\xd0\xb5\xd0\xb4\xd0\xbf\xd0\xbe\xd1\x87\xd1\x82\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5\x20\xd0\xbc\xd0\xb0\xd1\x80\xd1\x88\xd1\x80\xd1\x83\xd1\x82\xd0\xb0\x20\xd0\xb2\xd1\x8b\xd0\xb1\xd0\xb8\xd1\x80\xd0\xb0\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f\x20\xd0\xbe\xd1\x82\xd0\xb4\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xbe\x20\xd0\xbe\xd1\x82\x20\xd0\xbf\xd1\x83\xd1\x82\xd0\xb8\x20\xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xbe\xd0\xb3\xd0\xbe\x20\xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f\x2e",50.0,42.0);
+    lu_label(self,parent,2026,"Your preferred route is separate from the verified session path.",50.0,42.0);
     i=0;
     while(i<16){
         lu_button(self,parent,"",100+i,16.0,110.0+@as(f64,@floatFromInt(i))*46.0,220.0);
@@ -1880,25 +1945,25 @@ fn lu_people_build(self:u64,parent:u64)->void {
     lu_m2(store,lu_sel("setObject:forKey:"),cards,lu_cf("contacts"));
     lu_set(self,2010,store,1);
     lu_set(self,2011,cards,1);
-    lu_people_title(self,301,"\xd0\x94\xd0\xbe\xd0\xb1\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82");
-    lu_people_title(self,313,"\xd0\xa1\xd0\xba\xd0\xbe\xd0\xbf\xd0\xb8\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb0\xd1\x82\xd1\x8c\x20\xd0\xbc\xd0\xbe\xd1\x8e\x20\xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd1\x83");
-    lu_people_title(self,303,"\xd0\x9f\xd1\x80\xd0\xb8\xd0\xbd\xd1\x8f\xd1\x82\xd1\x8c\x20\xd1\x87\xd0\xb0\xd1\x82");
-    lu_people_title(self,304,"\xd0\x9a\xd0\xbe\xd0\xb4\xd1\x8b\x20\xd1\x81\xd0\xbe\xd0\xb2\xd0\xbf\xd0\xb0\xd0\xb4\xd0\xb0\xd1\x8e\xd1\x82");
-    lu_people_title(self,305,"\xd0\x9a\xd0\xbe\xd0\xb4\xd1\x8b\x20\xd1\x80\xd0\xb0\xd0\xb7\xd0\xbb\xd0\xb8\xd1\x87\xd0\xb0\xd1\x8e\xd1\x82\xd1\x81\xd1\x8f");
-    lu_people_title(self,307,"\xd0\x9f\xd1\x80\xd0\xb8\xd0\xbd\xd1\x8f\xd1\x82\xd1\x8c\x20\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd0\xbe");
-    lu_people_title(self,308,"\xd0\x9a\xd0\xbe\xd0\xb4\xd1\x8b\x20\xd1\x81\xd0\xbe\xd0\xb2\xd0\xbf\xd0\xb0\xd0\xb4\xd0\xb0\xd1\x8e\xd1\x82");
-    lu_people_title(self,309,"\xd0\x9a\xd0\xbe\xd0\xb4\xd1\x8b\x20\xd1\x80\xd0\xb0\xd0\xb7\xd0\xbb\xd0\xb8\xd1\x87\xd0\xb0\xd1\x8e\xd1\x82\xd1\x81\xd1\x8f");
-    lu_people_title(self,310,"\xd0\x9c\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd");
-    lu_people_title(self,311,"\xd0\x97\xd0\xb0\xd0\xb2\xd0\xb5\xd1\x80\xd1\x88\xd0\xb8\xd1\x82\xd1\x8c");
-    lu_people_title(self,330,"\xd0\x9a\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd0\xb0");
-    lu_people_title(self,331,"\xd0\x92\xd1\x8b\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c\x20\xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd1\x83");
-    lu_people_title(self,348,"\xd0\x9d\xd0\xb0\xd0\xbf\xd1\x80\xd1\x8f\xd0\xbc\xd1\x83\xd1\x8e");
-    lu_people_title(self,349,"\xd0\x98\xd0\xbd\xd1\x82\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb5\xd1\x82");
+    lu_people_title(self,301,"Add contact");
+    lu_people_title(self,313,"Copy my card");
+    lu_people_title(self,303,"Accept chat");
+    lu_people_title(self,304,"Codes match");
+    lu_people_title(self,305,"Codes differ");
+    lu_people_title(self,307,"Accept audio");
+    lu_people_title(self,308,"Codes match");
+    lu_people_title(self,309,"Codes differ");
+    lu_people_title(self,310,"Microphone");
+    lu_people_title(self,311,"End");
+    lu_people_title(self,330,"Camera");
+    lu_people_title(self,331,"Turn camera off");
+    lu_people_title(self,348,"Direct");
+    lu_people_title(self,349,"Internet");
     lu_people_title(self,350,"\x4d\x65\x73\x68");
-    lu_people_title(self,354,"\xd0\x9f\xd0\xbe\xd0\xbc\xd0\xbe\xd0\xb3\xd0\xb0\xd1\x82\xd1\x8c\x20\xd1\x81\xd0\xb5\xd1\x82\xd0\xb8");
-    lu_people_title(self,352,"\xd0\x94\xd0\xbe\xd0\xb1\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xbe");
-    lu_people_title(self,355,"\xd0\xa3\xd0\xb4\xd0\xb0\xd0\xbb\xd0\xb8\xd1\x82\xd1\x8c\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0");
-    lu_people_title(self,340,"\xd0\xa1\xd0\xbe\xd1\x85\xd1\x80\xd0\xb0\xd0\xbd\xd0\xb8\xd1\x82\xd1\x8c\x20\xd0\xbe\xd0\xbf\xd0\xb5\xd1\x80\xd0\xb0\xd1\x82\xd0\xbe\xd1\x80\xd0\xb0");
+    lu_people_title(self,354,"Help the network");
+    lu_people_title(self,352,"Add device");
+    lu_people_title(self,355,"Remove devices");
+    lu_people_title(self,340,"Save operator");
     lu_people_color(parent,0.075);
     const all:u64=lu_m0(parent,lu_sel("subviews"));
     i=0;
@@ -2210,7 +2275,7 @@ fn lu_people_layout(self:u64)->void {
     lu_point(lu_get(self,2041),lu_sel("setFrameSize:"),rail,@as(f64,@floatFromInt(row))*46.0+12.0);
     lu_people_place(self,364,16.0,h-44.0,rail-32.0,30.0,!detail and !call and !add);
     lu_people_place(self,370,if(detail or add) x else if(w<700.0) w-108.0 else w-310.0,if(detail or add) h-60.0 else 16.0,if(w<700.0 and !detail and !add) 40.0 else 154.0,32.0,true);
-    lu_people_title(self,370,"\xd0\x94\xd0\xbe\xd0\xbf\xd0\xbe\xd0\xbb\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xbe");
+    lu_people_title(self,370,"Advanced");
     if(w<700.0 and !detail and !add){
         lu_people_icon(self,370,"ellipsis");
     }
@@ -2228,14 +2293,14 @@ fn lu_people_layout(self:u64)->void {
         var code:[6]u8=undefined;
         const pending:u64=sc_code(lu_ctx(self),audio==3);
         const text:u64=lu_new("NSMutableString");
-        lu_m1(text,lu_sel("appendString:"),lu_cf("\xd0\xa1\xd1\x80\xd0\xb0\xd0\xb2\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5\x20\xd0\xba\xd0\xbe\xd0\xb4\xd1\x8b\x20\xd0\xbd\xd0\xb0\x20\xd0\xbe\xd0\xb1\xd0\xbe\xd0\xb8\xd1\x85\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0\xd1\x85\x3a\x20"));
+        lu_m1(text,lu_sel("appendString:"),lu_cf("Compare codes on both devices: "));
         if(lu_code_text(pending,code[0..6])==6){
             lu_m1(text,lu_sel("appendString:"),lu_cf(code[0..6]));
         }
         lu_text(self,lu_get(self,103),text);
     }
     lu_people_place(self,103,x,58.0,cw,100.0,!detail and !add and (chat==3 or audio==3 or chat==2 or audio==2 or lu_get(self,122)!=0));
-    lu_text(self,lu_get(self,2024),lu_cf(if(chat==4 or audio==4) if(lu_val(self,141)==2) "\xd0\x9a\xd0\xbe\xd0\xb4\x20\xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\x20\xc2\xb7\x20\xd1\x87\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb7\x20\x4d\x65\x73\x68" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "\xd0\x9a\xd0\xbe\xd0\xb4\x20\xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\x20\xc2\xb7\x20\xd0\xbd\xd0\xb0\xd0\xbf\xd1\x80\xd1\x8f\xd0\xbc\xd1\x83\xd1\x8e" else "\xd0\x9a\xd0\xbe\xd0\xb4\x20\xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\x20\xc2\xb7\x20\xd1\x87\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb7\x20\xd0\xb8\xd0\xbd\xd1\x82\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb5\xd1\x82" else if(chat==1 or audio==1) "\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd1\x8f\xd0\xb5\xd0\xbc\xd1\x81\xd1\x8f\x2e\x20\xd0\x9f\xd1\x83\xd1\x82\xd1\x8c\x20\xd0\xb5\xd1\x89\xd1\x91\x20\xd0\xbd\xd0\xb5\x20\xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\x2e" else "\xd0\x9d\xd0\xb5\xd1\x82\x20\xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f\x2e\x20\xd0\x9f\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb4\x20\xd0\xbe\xd0\xb1\xd1\x89\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5\xd0\xbc\x20\xd1\x81\xd1\x80\xd0\xb0\xd0\xb2\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5\x20\xd0\xba\xd0\xbe\xd0\xb4\xd1\x8b\x20\xd0\xbd\xd0\xb0\x20\xd0\xbe\xd0\xb1\xd0\xbe\xd0\xb8\xd1\x85\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0\xd1\x85\x2e"));
+    lu_text(self,lu_get(self,2024),lu_cf(if(chat==4 or audio==4) if(lu_val(self,141)==2) "Code verified - via Mesh" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "Code verified - direct" else "Code verified - via Internet" else if(chat==1 or audio==1) "Connecting. The path is not verified yet." else "Not connected. Compare codes on both devices before communicating."));
     lu_people_place(self,2024,x,58.0,cw,54.0,!detail and !add and selected>0 and chat!=3 and audio!=3 and chat!=2 and audio!=2 and lu_get(self,122)==0);
     lu_people_place(self,2032,if(call) w-cw*0.34 else x,if(call) 116.0 else 174.0,if(call) cw*0.32 else cw,if(call) h-244.0 else h-250.0,!detail and !add and selected>0 and (!call or lu_val(self,2052)==1));
     const messages:u64=sc_message_count(lu_ctx(self));
@@ -2261,7 +2326,7 @@ fn lu_people_layout(self:u64)->void {
             lu_people_place(self,2300+i,14.0,bh-19.0,bw-28.0,15.0,true);
             lu_text(self,lu_get(self,2100+i),text);
             const status:u64=sc_message_meta(lu_ctx(self),start+i,true);
-            lu_text(self,lu_get(self,2300+i),lu_cf(if(!outgoing) "" else if(status==4) "\xd0\x9f\xd1\x80\xd0\xbe\xd1\x87\xd0\xb8\xd1\x82\xd0\xb0\xd0\xbd\xd0\xbe" else if(status==3) "\xd0\x94\xd0\xbe\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xbe" else if(status==5) "\xd0\x9d\xd0\xb5\x20\xd0\xb4\xd0\xbe\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xbe" else "\xd0\x9e\xd1\x82\xd0\xbf\xd1\x80\xd0\xb0\xd0\xb2\xd0\xbb\xd1\x8f\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f"));
+            lu_text(self,lu_get(self,2300+i),lu_cf(if(!outgoing) "" else if(status==4) "Read" else if(status==3) "Delivered" else if(status==5) "Not delivered" else "Sending"));
             if(!outgoing){
                 const name:u64=lu_m0(lu_get(self,2022),lu_sel("stringValue"));
                 lu_text(self,lu_get(self,2500+i),lu_people_initial(name));
@@ -2280,10 +2345,10 @@ fn lu_people_layout(self:u64)->void {
     lu_m1(lu_get(self,108),lu_sel("setEnabled:"),if(lu_val(self,LP_HISTORY_ONLY)==0) 1 else 0);
     lu_m1(lu_get(self,312),lu_sel("setEnabled:"),if(lu_val(self,LP_HISTORY_ONLY)==0 and chat==4) 1 else 0);
     lu_people_place(self,312,w-108.0,h-58.0,84.0,38.0,!detail and !add and selected>0);
-    lu_people_title(self,312,"\xd0\x9e\xd1\x82\xd0\xbf\xd1\x80\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c");
-    lu_people_title(self,302,"\xd0\x9d\xd0\xb0\xd0\xbf\xd0\xb8\xd1\x81\xd0\xb0\xd1\x82\xd1\x8c");
-    lu_people_title(self,306,"\xd0\x90\xd1\x83\xd0\xb4\xd0\xb8\xd0\xbe");
-    lu_people_title(self,346,"\xd0\x92\xd0\xb8\xd0\xb4\xd0\xb5\xd0\xbe");
+    lu_people_title(self,312,"Send");
+    lu_people_title(self,302,"Message");
+    lu_people_title(self,306,"Audio");
+    lu_people_title(self,346,"Video");
     lu_people_icon(self,306,"phone");
     lu_people_icon(self,346,"video");
     lu_people_icon(self,310,if(sc_stat(lu_ctx(self),true,22)==0) "mic" else "mic.slash");
@@ -2292,7 +2357,7 @@ fn lu_people_layout(self:u64)->void {
     lu_people_icon(self,311,"phone.down.fill");
     lu_people_icon(self,312,"paperplane");
     lu_people_icon(self,302,"bubble.left");
-    lu_people_title(self,361,"\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5");
+    lu_people_title(self,361,"Connection");
     if(w<700.0){
         lu_people_icon(self,361,"network");
     }
@@ -2302,17 +2367,6 @@ fn lu_people_layout(self:u64)->void {
     }
     lu_people_place(self,123,x,116.0,if(lu_val(self,2052)==1) cw*0.64 else cw,h-256.0,!detail and !add and audio==4);
     lu_people_place(self,2031,x+(if(lu_val(self,2052)==1) cw*0.64 else cw)-196.0,h-272.0,180.0,120.0,!detail and !add and audio==4 and sc_stat(lu_ctx(self),true,131)==1);
-    if(audio==4 and sc_stat(lu_ctx(self),true,131)==1){
-        const data:u64=sc_self_video_data(lu_ctx(self));
-        if(data!=0){
-            const image:u64=lu_auto(lu_m1(lu_m0(lu_cls("NSImage"),lu_sel("alloc")),lu_sel("initWithData:"),data));
-            if(image!=0){
-                lu_m1(lu_get(self,2031),lu_sel("setImage:"),image);
-                lu_mark(self,2055,lu_val(self,2055)+1);
-            }
-            lu_release(data);
-        }
-    }
     const tags:[13]u64=[2,3,4,5,6,7,8,9,10,11,30,31,46];
     var slot:u64=0;
     i=0;
@@ -2330,9 +2384,9 @@ fn lu_people_layout(self:u64)->void {
         i=i+1;
     }
     lu_people_place(self,366,w-124.0,h-108.0,100.0,34.0,!detail and !add and call);
-    lu_text(self,lu_get(self,2025),lu_cf(if(add) "\xd0\x94\xd0\xbe\xd0\xb1\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82" else if(neighbors) "\xd0\x94\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd1\x8b\xd0\xb5\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0\x20\xd0\xb8\x20\xd0\xbe\xd0\xbf\xd0\xb5\xd1\x80\xd0\xb0\xd1\x82\xd0\xbe\xd1\x80" else "\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5"));
+    lu_text(self,lu_get(self,2025),lu_cf(if(add) "Add contact" else if(neighbors) "Trusted devices and operator" else "Connection"));
     if(profile){
-        lu_text(self,lu_get(self,2025),lu_cf("\xd0\x9c\xd0\xbe\xd1\x8f\x20\xd0\xbe\xd1\x82\xd0\xba\xd1\x80\xd1\x8b\xd1\x82\xd0\xb0\xd1\x8f\x20\xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd0\xb0"));
+        lu_text(self,lu_get(self,2025),lu_cf("My public card"));
     }
     lu_people_place(self,2025,x,16.0,cw-150.0,32.0,detail or add);
     lu_people_place(self,2026,x,56.0,cw,42.0,detail);
@@ -2374,9 +2428,9 @@ fn lu_people_layout(self:u64)->void {
     lu_m1(lu_get(self,349),lu_sel("setState:"),if(preference==1) 1 else 0);
     lu_m1(lu_get(self,350),lu_sel("setState:"),if(preference==2) 1 else 0);
     lu_m1(lu_get(self,357),lu_sel("setState:"),if(preference==3) 1 else 0);
-    lu_text(self,lu_get(self,2050),lu_cf(if(chat==4 or audio==4) if(lu_val(self,141)==2) "\xd0\x9c\xd0\xbe\xd0\xb9\x20\x4d\x61\x63\x20\x20\xe2\x80\x94\x20\x20\xd0\xb4\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd1\x8b\xd0\xb9\x20\x4d\x65\x73\x68\x20\x20\xe2\x80\x94\x20\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "\xd0\x9c\xd0\xbe\xd0\xb9\x20\x4d\x61\x63\x20\x20\xe2\x80\x94\x20\x20\xd0\xbd\xd0\xb0\xd0\xbf\xd1\x80\xd1\x8f\xd0\xbc\xd1\x83\xd1\x8e\x20\x20\xe2\x80\x94\x20\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82" else "\xd0\x9c\xd0\xbe\xd0\xb9\x20\x4d\x61\x63\x20\x20\xe2\x80\x94\x20\x20\xd0\xb8\xd0\xbd\xd1\x82\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb5\xd1\x82\x20\x20\xe2\x80\x94\x20\x20\xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82" else "\xd0\x9f\xd1\x83\xd1\x82\xd1\x8c\x20\xd0\xbe\xd0\xb6\xd0\xb8\xd0\xb4\xd0\xb0\xd0\xb5\xd1\x82\x20\xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xbe\xd0\xb3\xd0\xbe\x20\xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f"));
+    lu_text(self,lu_get(self,2050),lu_cf(if(chat==4 or audio==4) if(lu_val(self,141)==2) "My Mac  -  trusted Mesh  -  contact" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "My Mac  -  direct  -  contact" else "My Mac  -  Internet  -  contact" else "Waiting for a verified session path"));
     lu_people_place(self,2050,x,266.0,cw,76.0,detail and !neighbors and !profile);
-    lu_text(self,lu_get(self,2051),lu_cf(if(mn_stat(lu_val(self,148),1)==1) "\xd0\x9f\xd0\xbe\xd0\xbc\xd0\xbe\xd1\x89\xd1\x8c\x20\xd1\x81\xd0\xb5\xd1\x82\xd0\xb8\x20\xd1\x80\xd0\xb0\xd0\xb1\xd0\xbe\xd1\x82\xd0\xb0\xd0\xb5\xd1\x82\x2c\x20\xd0\xbf\xd0\xbe\xd0\xba\xd0\xb0\x20\xd0\xbe\xd1\x82\xd0\xba\xd1\x80\xd1\x8b\xd1\x82\x20\x54\x32\x37\x20\x4f\x53\x2e\x20\xd0\x9f\xd1\x83\xd1\x82\xd1\x8c\x20\xd0\xb2\xd0\xb0\xd1\x88\xd0\xb5\xd0\xb3\xd0\xbe\x20\xd0\xb7\xd0\xb2\xd0\xbe\xd0\xbd\xd0\xba\xd0\xb0\x20\xd0\xb2\xd1\x8b\xd0\xb1\xd0\xb8\xd1\x80\xd0\xb0\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f\x20\xd0\xbe\xd1\x82\xd0\xb4\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xbe\x2e" else "\xd0\x9f\xd0\xbe\xd0\xbc\xd0\xbe\xd1\x89\xd1\x8c\x20\xd1\x81\xd0\xb5\xd1\x82\xd0\xb8\x20\xd0\xb2\xd1\x8b\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb5\xd0\xbd\xd0\xb0\x2e\x20\xd0\x9c\xd0\xbe\xd0\xb6\xd0\xbd\xd0\xbe\x20\xd0\xbf\xd0\xb5\xd1\x80\xd0\xb5\xd1\x81\xd1\x8b\xd0\xbb\xd0\xb0\xd1\x82\xd1\x8c\x20\xd0\xb7\xd0\xb0\xd1\x88\xd0\xb8\xd1\x84\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb0\xd0\xbd\xd0\xbd\xd1\x8b\xd0\xb9\x20\xd1\x82\xd1\x80\xd0\xb0\xd1\x84\xd0\xb8\xd0\xba\x20\xd0\xb4\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd1\x8b\xd1\x85\x20\xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\x2e"));
+    lu_text(self,lu_get(self,2051),lu_cf(if(mn_stat(lu_val(self,148),1)==1) "Network help runs while T27 OS is open. Your call path is selected separately." else "Network help is off. You can forward encrypted traffic for trusted devices."));
     lu_people_place(self,2051,x,512.0,cw,40.0,detail and !neighbors and !profile);
     lu_people_refined_layout(self,w,h,chat,audio,panel);
 }
@@ -2751,7 +2805,7 @@ fn lu_people_previous_layout(self:u64)->void {
     }
     lu_m1(lu_get(self,108),lu_sel("setBezeled:"),1);
     lu_people_place(self,362,16.0,16.0,174.0,34.0,true);
-    lu_text(self,lu_get(self,2025),lu_cf("\xd0\x94\xd0\xbe\xd0\xbf\xd0\xbe\xd0\xbb\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xbe"));
+    lu_text(self,lu_get(self,2025),lu_cf("Advanced"));
     lu_people_place(self,2025,206.0,18.0,width-222.0,32.0,true);
     if(mesh){
         lu_text(self,lu_get(self,147),mn_neighbors_text(lu_val(self,148)));
@@ -2821,7 +2875,10 @@ fn lu_people_refined_build(self:u64,parent:u64)->void {
     lu_m1(lu_get(self,LP_DAY_FORMAT),lu_sel("setDateFormat:"),lu_cf("yyyy-MM-dd"));
     lu_m1(lu_get(self,LP_DATE_FORMAT),lu_sel("setDateStyle:"),2);
     lu_m1(lu_get(self,LP_DATE_FORMAT),lu_sel("setTimeStyle:"),0);
-    lu_m1(lu_get(self,LP_DATE_FORMAT),lu_sel("setLocale:"),lu_auto(lu_m1(lu_m0(lu_cls("NSLocale"),lu_sel("alloc")),lu_sel("initWithLocaleIdentifier:"),lu_cf("ru_RU"))));
+    const english_locale:u64=lu_auto(lu_m1(lu_m0(lu_cls("NSLocale"),lu_sel("alloc")),lu_sel("initWithLocaleIdentifier:"),lu_cf("en_US_POSIX")));
+    lu_m1(lu_get(self,LP_TIME_FORMAT),lu_sel("setLocale:"),english_locale);
+    lu_m1(lu_get(self,LP_DAY_FORMAT),lu_sel("setLocale:"),english_locale);
+    lu_m1(lu_get(self,LP_DATE_FORMAT),lu_sel("setLocale:"),english_locale);
     const labels:[13]u64=[2700,2701,2702,2703,2704,2705,2706,2707,2724,2725,2726,2727,2728];
     var i:usize=0;
     while(i<13){
@@ -2846,8 +2903,8 @@ fn lu_people_refined_build(self:u64,parent:u64)->void {
     lu_people_line(self,parent,2718);
     lu_people_line(self,lu_get(self,2033),2742);
     lu_people_line(self,lu_get(self,2033),2743);
-    lu_button(self,parent,"\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5",76,0.0,0.0,180.0);
-    lu_button(self,parent,"\xd0\x94\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd1\x8b\xd0\xb5 \xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0",77,0.0,0.0,32.0);
+    lu_button(self,parent,"Connection",76,0.0,0.0,180.0);
+    lu_button(self,parent,"Trusted devices",77,0.0,0.0,32.0);
     const extra:[4]u64=[2792,2795,2797,2798];
     var k:usize=0;
     while(k<4){lu_label(self,parent,extra[k],"",0.0,26.0);k=k+1;}
@@ -2864,20 +2921,20 @@ fn lu_people_refined_build(self:u64,parent:u64)->void {
     lu_real_set(lu_m0(composer,lu_sel("layer")),lu_sel("setZPosition:"),-1.0);
     lu_m1(lu_get(self,108),lu_sel("setBezeled:"),0);
     lu_m1(lu_get(self,108),lu_sel("setDrawsBackground:"),0);
-    lu_m1(lu_get(self,108),lu_sel("setPlaceholderString:"),lu_cf("\xd0\xa1\xd0\xbe\xd0\xbe\xd0\xb1\xd1\x89\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5\xe2\x80\xa6"));
+    lu_m1(lu_get(self,108),lu_sel("setPlaceholderString:"),lu_cf("Message..."));
     lu_m1(lu_get(self,108),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),16.0));
-    lu_button(self,parent,"\xd0\x92\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c \xd1\x82\xd0\xb5\xd0\xba\xd1\x81\xd1\x82 \xd0\xb8\xd0\xb7 \xd1\x84\xd0\xb0\xd0\xb9\xd0\xbb\xd0\xb0\xe2\x80\xa6",72,0.0,0.0,40.0);
-    lu_button(self,parent,"\xd0\x9a\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd0\xb0",73,0.0,0.0,60.0);
-    lu_button(self,parent,"\xd0\x9c\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd",74,0.0,0.0,60.0);
-    lu_button(self,parent,"\xd0\x97\xd0\xb0\xd0\xb2\xd0\xb5\xd1\x80\xd1\x88\xd0\xb8\xd1\x82\xd1\x8c",75,0.0,0.0,60.0);
+    lu_button(self,parent,"Insert text from file...",72,0.0,0.0,40.0);
+    lu_button(self,parent,"Camera",73,0.0,0.0,60.0);
+    lu_button(self,parent,"Microphone",74,0.0,0.0,60.0);
+    lu_button(self,parent,"End",75,0.0,0.0,60.0);
     const more:u64=lu_people_native_view(self,parent,2709,"NSPopUpButton");
     lu_m1(more,lu_sel("setPullsDown:"),1);
-    const menu:u64=lu_auto(lu_m1(lu_m0(lu_cls("NSMenu"),lu_sel("alloc")),lu_sel("initWithTitle:"),lu_cf("\xd0\x94\xd0\xb5\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb8\xd1\x8f")));
-    lu_people_menu_item(menu,self,"\xd0\x94\xd0\xb5\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb8\xd1\x8f",0);
-    lu_people_menu_item(menu,self,"\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5",61);
-    lu_people_menu_item(menu,self,"\xd0\x9c\xd0\xbe\xd1\x8f \xd0\xba\xd0\xb0\xd1\x80\xd1\x82\xd0\xbe\xd1\x87\xd0\xba\xd0\xb0",64);
-    lu_people_menu_item(menu,self,"\xd0\x97\xd0\xb0\xd0\xb2\xd0\xb5\xd1\x80\xd1\x88\xd0\xb8\xd1\x82\xd1\x8c \xd1\x81\xd0\xb2\xd1\x8f\xd0\xb7\xd1\x8c",11);
-    lu_people_menu_item(menu,self,"\xd0\x94\xd0\xbe\xd0\xbf\xd0\xbe\xd0\xbb\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd0\xbe \xe2\x80\x94 \xd0\xb2\xd1\x81\xd0\xb5 \xd0\xbf\xd1\x80\xd0\xb5\xd0\xb6\xd0\xbd\xd0\xb8\xd0\xb5 \xd0\xb4\xd0\xb5\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb8\xd1\x8f",70);
+    const menu:u64=lu_auto(lu_m1(lu_m0(lu_cls("NSMenu"),lu_sel("alloc")),lu_sel("initWithTitle:"),lu_cf("Actions")));
+    lu_people_menu_item(menu,self,"Actions",0);
+    lu_people_menu_item(menu,self,"Connection",61);
+    lu_people_menu_item(menu,self,"My card",64);
+    lu_people_menu_item(menu,self,"End session",11);
+    lu_people_menu_item(menu,self,"Advanced - all previous actions",70);
     lu_m1(more,lu_sel("setMenu:"),menu);
     lu_people_icon(self,2709,"ellipsis");
     const segments:u64=lu_people_native_view(self,parent,2720,"NSSegmentedControl");
@@ -2887,22 +2944,22 @@ fn lu_people_refined_build(self:u64,parent:u64)->void {
     lu_m1(segments,lu_sel("setTarget:"),self);
     lu_m1(segments,lu_sel("setAction:"),lu_sel("localPress:"));
     lu_m1(segments,lu_sel("setTag:"),71);
-    lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("\xd0\x90\xd0\xb2\xd1\x82\xd0\xbe"),0);
-    lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("\xd0\x9d\xd0\xb0\xd0\xbf\xd1\x80\xd1\x8f\xd0\xbc\xd1\x83\xd1\x8e"),1);
+    lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("Auto"),0);
+    lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("Direct"),1);
     lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("Mesh"),2);
-    lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("\xd0\x98\xd0\xbd\xd1\x82\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb5\xd1\x82"),3);
-    lu_m1(segments,lu_sel("setAccessibilityLabel:"),lu_cf("\xd0\x9f\xd1\x80\xd0\xb5\xd0\xb4\xd0\xbf\xd0\xbe\xd1\x87\xd1\x82\xd0\xb8\xd1\x82\xd0\xb5\xd0\xbb\xd1\x8c\xd0\xbd\xd1\x8b\xd0\xb9 \xd0\xbc\xd0\xb0\xd1\x80\xd1\x88\xd1\x80\xd1\x83\xd1\x82"));
+    lu_m2(segments,lu_sel("setLabel:forSegment:"),lu_cf("Internet"),3);
+    lu_m1(segments,lu_sel("setAccessibilityLabel:"),lu_cf("Preferred route"));
     const toggle:u64=lu_people_native_view(self,parent,2721,"NSSwitch");
     lu_m1(toggle,lu_sel("setTarget:"),self);
     lu_m1(toggle,lu_sel("setAction:"),lu_sel("localPress:"));
     lu_m1(toggle,lu_sel("setTag:"),54);
-    lu_m1(toggle,lu_sel("setAccessibilityLabel:"),lu_cf("\xd0\x9f\xd0\xbe\xd0\xbc\xd0\xbe\xd0\xb3\xd0\xb0\xd1\x82\xd1\x8c \xd1\x81\xd0\xb5\xd1\x82\xd0\xb8"));
+    lu_m1(toggle,lu_sel("setAccessibilityLabel:"),lu_cf("Help the network"));
     i=0;
     while(i<5){ lu_people_native_view(self,parent,2730+@as(u64,i),"NSImageView"); i=i+1; }
-    lu_people_symbol(self,2730,"laptopcomputer","\xd0\x9c\xd0\xbe\xd0\xb9 Mac");
-    lu_people_symbol(self,2732,"laptopcomputer","\xd0\x9a\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82");
-    lu_people_symbol(self,2733,"lock","\xd0\x9a\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd");
-    lu_people_symbol(self,2734,"lock","\xd0\x9a\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd");
+    lu_people_symbol(self,2730,"laptopcomputer","My Mac");
+    lu_people_symbol(self,2732,"laptopcomputer","Contact");
+    lu_people_symbol(self,2733,"lock","Code verified");
+    lu_people_symbol(self,2734,"lock","Code verified");
     i=0;
     while(i<16){
         const key:u64=2750+@as(u64,i);
@@ -2978,7 +3035,7 @@ fn lu_people_refined_action(self:u64,tag:u64)->bool {
     }
     if(tag==74){
         if(sc_stat(lu_ctx(self),true,136)==1 or sc_stat(lu_ctx(self),true,135)==0){
-            lu_error(self,"\xd0\x92 \xd1\x8d\xd1\x82\xd0\xbe\xd0\xbc \xd1\x81\xd0\xb5\xd0\xb0\xd0\xbd\xd1\x81\xd0\xb5 \xd0\xbc\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd \xd0\xb2\xd1\x8b\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb5\xd0\xbd. \xd0\x97\xd0\xb0\xd0\xb2\xd0\xb5\xd1\x80\xd1\x88\xd0\xb8\xd1\x82\xd0\xb5 \xd0\xb5\xd0\xb3\xd0\xbe \xd0\xb8 \xd0\xb2\xd1\x8b\xd0\xb1\xd0\xb5\xd1\x80\xd0\xb8\xd1\x82\xd0\xb5 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd0\xbe \xd0\xb8\xd0\xbb\xd0\xb8 \xd0\xb2\xd0\xb8\xd0\xb4\xd0\xb5\xd0\xbe \xd0\xb4\xd0\xbb\xd1\x8f \xd0\xbf\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb4\xd0\xb0\xd1\x87\xd0\xb8 \xd0\xb7\xd0\xb2\xd1\x83\xd0\xba\xd0\xb0.");
+            lu_error(self,"This session has no microphone. End it and choose Audio or Video to send sound.");
             return true;
         }
         lu_dispatch(self,10);return true;
@@ -2996,20 +3053,20 @@ fn lu_people_refined_action(self:u64,tag:u64)->bool {
     }
     if(tag==72){
         if(lu_val(self,2012)==0 or lu_val(self,LP_HISTORY_ONLY)!=0){
-            lu_error(self,"\xd0\xa1\xd0\xbd\xd0\xb0\xd1\x87\xd0\xb0\xd0\xbb\xd0\xb0 \xd0\xb2\xd1\x8b\xd0\xb1\xd0\xb5\xd1\x80\xd0\xb8\xd1\x82\xd0\xb5 \xd0\xba\xd0\xbe\xd0\xbd\xd1\x82\xd0\xb0\xd0\xba\xd1\x82 \xd0\xb8 \xd0\xb4\xd0\xbe\xd1\x81\xd1\x82\xd1\x83\xd0\xbf\xd0\xbd\xd1\x8b\xd0\xb9 \xd0\xbc\xd0\xb0\xd1\x80\xd1\x88\xd1\x80\xd1\x83\xd1\x82.");
+            lu_error(self,"Select a contact and an available route first.");
             return true;
         }
         const panel:u64=lu_m0(lu_cls("NSOpenPanel"),lu_sel("openPanel"));
         lu_m1(panel,lu_sel("setCanChooseDirectories:"),0);
         lu_m1(panel,lu_sel("setAllowsMultipleSelection:"),0);
-        lu_m1(panel,lu_sel("setTitle:"),lu_cf("\xd0\x92\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c \xd1\x82\xd0\xb5\xd0\xba\xd1\x81\xd1\x82 UTF-8, \xd0\xb4\xd0\xbe 1900 \xd0\xb1\xd0\xb0\xd0\xb9\xd1\x82"));
-        lu_m1(panel,lu_sel("setPrompt:"),lu_cf("\xd0\x92\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c \xd1\x82\xd0\xb5\xd0\xba\xd1\x81\xd1\x82"));
+        lu_m1(panel,lu_sel("setTitle:"),lu_cf("Insert UTF-8 text, up to 1900 bytes"));
+        lu_m1(panel,lu_sel("setPrompt:"),lu_cf("Insert text"));
         if(lu_m0(panel,lu_sel("runModal"))==1){
             const url:u64=lu_m0(panel,lu_sel("URL"));
             const attributes:u64=lu_m2(lu_m0(lu_cls("NSFileManager"),lu_sel("defaultManager")),lu_sel("attributesOfItemAtPath:error:"),lu_m0(url,lu_sel("path")),0);
             const size:u64=lu_m0(lu_m1(attributes,lu_sel("objectForKey:"),lu_cf("NSFileSize")),lu_sel("unsignedLongLongValue"));
             if(!lu_people_insert_size_allowed(size)){
-                lu_error(self,"\xd0\x92\xd1\x8b\xd0\xb1\xd0\xb5\xd1\x80\xd0\xb8\xd1\x82\xd0\xb5 \xd0\xbd\xd0\xb5\xd0\xbf\xd1\x83\xd1\x81\xd1\x82\xd0\xbe\xd0\xb9 \xd1\x82\xd0\xb5\xd0\xba\xd1\x81\xd1\x82\xd0\xbe\xd0\xb2\xd1\x8b\xd0\xb9 \xd1\x84\xd0\xb0\xd0\xb9\xd0\xbb UTF-8 \xd0\xb4\xd0\xbe 1900 \xd0\xb1\xd0\xb0\xd0\xb9\xd1\x82. \xd0\x9f\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb4\xd0\xb0\xd1\x87\xd0\xb0 \xd1\x84\xd0\xb0\xd0\xb9\xd0\xbb\xd0\xbe\xd0\xb2 \xd0\xbd\xd0\xb5 \xd0\xbf\xd0\xbe\xd0\xb4\xd0\xb4\xd0\xb5\xd1\x80\xd0\xb6\xd0\xb8\xd0\xb2\xd0\xb0\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f.");
+                lu_error(self,"Choose a nonempty UTF-8 text file up to 1900 bytes. File transfer is not supported.");
                 return true;
             }
             const data:u64=lu_m1(lu_cls("NSData"),lu_sel("dataWithContentsOfURL:"),url);
@@ -3018,7 +3075,7 @@ fn lu_people_refined_action(self:u64,tag:u64)->bool {
                 return true;
             }
             const text:u64=lu_auto(lu_m2(lu_m0(lu_cls("NSString"),lu_sel("alloc")),lu_sel("initWithData:encoding:"),data,4));
-            if(text==0){ lu_error(self,"\xd0\xa4\xd0\xb0\xd0\xb9\xd0\xbb \xd0\xbd\xd0\xb5 \xd1\x8f\xd0\xb2\xd0\xbb\xd1\x8f\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f \xd1\x82\xd0\xb5\xd0\xba\xd1\x81\xd1\x82\xd0\xbe\xd0\xbc UTF-8. \xd0\x9d\xd0\xb8\xd1\x87\xd0\xb5\xd0\xb3\xd0\xbe \xd0\xbd\xd0\xb5 \xd0\xbe\xd1\x82\xd0\xbf\xd1\x80\xd0\xb0\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xbe."); return true; }
+            if(text==0){ lu_error(self,"The file is not UTF-8 text. Nothing was sent."); return true; }
             lu_text(self,lu_get(self,108),text);
             lu_m1(lu_m0(lu_get(self,108),lu_sel("window")),lu_sel("makeFirstResponder:"),lu_get(self,108));
         }
@@ -3084,7 +3141,7 @@ fn lu_people_observed_times(self:u64,chat:u32)->void {
     var offset:f64=0.0;
     var document:[4]f64=undefined;
     lu_frame_value(lu_m1(lu_get(self,2033),lu_sel("valueForKey:"),lu_cf("frame")),lu_sel("getValue:"),document);
-    lu_text(self,lu_get(self,2740),lu_cf("\xd0\xa1\xd0\xbe\xd0\xbe\xd0\xb1\xd1\x89\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f"));
+    lu_text(self,lu_get(self,2740),lu_cf("Messages"));
     i=start;
     while(i<count){
         const slot:u64=i-start;
@@ -3094,7 +3151,7 @@ fn lu_people_observed_times(self:u64,chat:u32)->void {
         lu_frame_value(lu_m1(lu_get(self,2400+slot),lu_sel("valueForKey:"),lu_cf("frame")),lu_sel("getValue:"),bubble);
         if(date!=0){
             const day:u64=lu_m1(day_format,lu_sel("stringFromDate:"),date);
-            const day_label:u64=if(lu_m1(lu_m0(lu_cls("NSCalendar"),lu_sel("currentCalendar")),lu_sel("isDateInToday:"),date)%256!=0) lu_cf("\xd0\xa1\xd0\xb5\xd0\xb3\xd0\xbe\xd0\xb4\xd0\xbd\xd1\x8f") else lu_m1(label_format,lu_sel("stringFromDate:"),date);
+            const day_label:u64=if(lu_m1(lu_m0(lu_cls("NSCalendar"),lu_sel("currentCalendar")),lu_sel("isDateInToday:"),date)%256!=0) lu_cf("Today") else lu_m1(label_format,lu_sel("stringFromDate:"),date);
             if(i==start){lu_text(self,lu_get(self,2740),day_label);}
             else if(previous_day==0 or lu_m1(previous_day,lu_sel("isEqualToString:"),day)%256==0){
                 lu_text(self,lu_get(self,2850+slot),day_label);
@@ -3114,10 +3171,10 @@ fn lu_people_observed_times(self:u64,chat:u32)->void {
         const state:u64=sc_message_meta(lu_ctx(self),i,true);
         if(outgoing){
             if(date!=0){lu_m1(meta,lu_sel("appendString:"),lu_cf("  "));}
-            lu_m1(meta,lu_sel("appendString:"),lu_cf(if(state==4) "\xd0\x9f\xd1\x80\xd0\xbe\xd1\x87\xd0\xb8\xd1\x82\xd0\xb0\xd0\xbd\xd0\xbe" else if(state==3) "\xd0\x94\xd0\xbe\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xbe" else if(state==5) "\xd0\x9d\xd0\xb5 \xd0\xb4\xd0\xbe\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xbe" else "\xd0\x9e\xd1\x82\xd0\xbf\xd1\x80\xd0\xb0\xd0\xb2\xd0\xbb\xd1\x8f\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f"));
+            lu_m1(meta,lu_sel("appendString:"),lu_cf(if(state==4) "Read" else if(state==3) "Delivered" else if(state==5) "Not delivered" else "Sending"));
         }
         lu_text(self,lu_get(self,2300+slot),meta);
-        lu_m1(lu_get(self,2300+slot),lu_sel("setToolTip:"),lu_cf("\xd0\x92\xd1\x80\xd0\xb5\xd0\xbc\xd1\x8f \xd0\xbf\xd0\xbe\xd1\x8f\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f \xd0\xbd\xd0\xbe\xd0\xb2\xd0\xbe\xd0\xb3\xd0\xbe \xd1\x81\xd0\xbe\xd0\xbe\xd0\xb1\xd1\x89\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f \xd0\xbd\xd0\xb0 \xd1\x8d\xd1\x82\xd0\xbe\xd0\xbc Mac; \xd1\x81\xd1\x82\xd0\xb0\xd1\x80\xd0\xb0\xd1\x8f \xd0\xb8\xd1\x81\xd1\x82\xd0\xbe\xd1\x80\xd0\xb8\xd1\x8f \xd0\xb1\xd0\xb5\xd0\xb7 \xd0\xb2\xd1\x80\xd0\xb5\xd0\xbc\xd0\xb5\xd0\xbd\xd0\xb8 \xd0\xbd\xd0\xb5 \xd0\xb4\xd0\xb0\xd1\x82\xd0\xb8\xd1\x80\xd1\x83\xd0\xb5\xd1\x82\xd1\x81\xd1\x8f."));
+        lu_m1(lu_get(self,2300+slot),lu_sel("setToolTip:"),lu_cf("Time a new message appeared on this Mac; older history without timestamps remains undated."));
         i=i+1;
     }
     if(offset>0.0){lu_point(lu_get(self,2033),lu_sel("setFrameSize:"),document[2],document[3]+offset);}
@@ -3155,7 +3212,7 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
     lu_people_place(self,370,0.0,0.0,0.0,0.0,false);
     lu_people_place(self,361,0.0,0.0,0.0,0.0,false);
     if(panel==3){
-        lu_people_title(self,362,"\xd0\x9d\xd0\xb0\xd0\xb7\xd0\xb0\xd0\xb4 \xd0\xba \xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8e");
+        lu_people_title(self,362,"Back to connection");
         lu_people_icon(self,362,"chevron.left");
         lu_people_place(self,362,24.0,18.0,32.0,34.0,true);
         lu_people_place(self,2025,80.0,18.0,w-104.0,44.0,true);
@@ -3169,16 +3226,16 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
         const name:u64=lu_m0(lu_get(self,2022),lu_sel("stringValue"));
         lu_text(self,lu_get(self,2700),lu_people_initial(name));
         lu_people_place(self,2700,x,14.0,48.0,48.0,!call and selected>0);
-        lu_text(self,lu_get(self,2701),lu_cf(if(verified) "\xd0\x92 \xd1\x81\xd0\xb5\xd1\x82\xd0\xb8 \xc2\xb7 \xd0\xba\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd" else if(chat==1 or audio==1) "\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd1\x8f\xd0\xb5\xd0\xbc\xd1\x81\xd1\x8f \xc2\xb7 \xd0\xba\xd0\xbe\xd0\xb4 \xd0\xbd\xd0\xb5 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd" else "\xd0\x9d\xd0\xb5\xd1\x82 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xbe\xd0\xb3\xd0\xbe \xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f"));
+        lu_text(self,lu_get(self,2701),lu_cf(if(verified) "Online - code verified" else if(chat==1 or audio==1) "Connecting - code not verified" else "No verified connection"));
         lu_people_place(self,2701,if(call) 200.0 else x+70.0,if(call) @as(f64,25.0) else 46.0,if(compact) cw-76.0 else 280.0,22.0,selected>0 and (!call or w>820.0));
         lu_m1(lu_get(self,2701),lu_sel("setTextColor:"),lu_m0(lu_cls("NSColor"),lu_sel(if(verified) "systemGreenColor" else "secondaryLabelColor")));
-        lu_text(self,lu_get(self,2703),lu_cf(if(!verified) "\xd0\x9c\xd0\xb0\xd1\x80\xd1\x88\xd1\x80\xd1\x83\xd1\x82 \xd0\xbf\xd0\xbe\xd0\xba\xd0\xb0 \xd0\xbd\xd0\xb5 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd" else if(lu_val(self,141)==2) "\xd0\xa7\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb7 Mesh" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "\xd0\x9d\xd0\xb0\xd0\xbf\xd1\x80\xd1\x8f\xd0\xbc\xd1\x83\xd1\x8e" else "\xd0\xa7\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb7 \xd0\xb8\xd0\xbd\xd1\x82\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb5\xd1\x82"));
+        lu_text(self,lu_get(self,2703),lu_cf(if(!verified) "Route not verified yet" else if(lu_val(self,141)==2) "Via Mesh" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "Direct" else "Via Internet"));
         lu_people_place(self,2703,if(call) 530.0 else x+70.0,if(call) @as(f64,25.0) else 73.0,220.0,22.0,selected>0 and (!call or w>900.0));
         lu_text(self,lu_get(self,2704),lu_people_duration(self,audio));
         lu_people_place(self,2704,438.0,25.0,76.0,22.0,active and w>760.0);
         lu_people_place(self,2024,0.0,0.0,0.0,0.0,false);
         lu_people_place(self,362,24.0,20.0,32.0,30.0,call);
-        lu_people_title(self,362,"\xd0\x9d\xd0\xb0\xd0\xb7\xd0\xb0\xd0\xb4 \xd0\xb2 \xd1\x87\xd0\xb0\xd1\x82");lu_people_icon(self,362,"chevron.left");
+        lu_people_title(self,362,"Back to chat");lu_people_icon(self,362,"chevron.left");
         if(!call){
             lu_people_place(self,306,w-156.0,24.0,40.0,40.0,selected>0);
             lu_people_place(self,346,w-108.0,24.0,40.0,40.0,selected>0);
@@ -3187,7 +3244,7 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
             lu_people_place(self,2740,0.0,4.0,cw,24.0,true);
             lu_people_place(self,2708,x,h-78.0,cw,54.0,selected>0);
             lu_people_place(self,372,x+8.0,h-70.0,42.0,38.0,selected>0);
-            lu_people_title(self,372,"\xd0\x92\xd1\x81\xd1\x82\xd0\xb0\xd0\xb2\xd0\xb8\xd1\x82\xd1\x8c \xd1\x82\xd0\xb5\xd0\xba\xd1\x81\xd1\x82 \xd0\xb8\xd0\xb7 \xd1\x84\xd0\xb0\xd0\xb9\xd0\xbb\xd0\xb0\xe2\x80\xa6");lu_people_icon(self,372,"paperclip");
+            lu_people_title(self,372,"Insert text from file...");lu_people_icon(self,372,"paperclip");
             lu_people_place(self,108,x+62.0,h-66.0,cw-118.0,34.0,selected>0);
             lu_people_place(self,312,w-72.0,h-70.0,40.0,38.0,selected>0);
             lu_people_place(self,2712,x+58.0,h-66.0,1.0,30.0,selected>0);
@@ -3235,17 +3292,17 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
             const piph:f64=pipw*0.7;
             lu_people_place(self,2794,24.0+vw-pipw-12.0,82.0+vh-piph-14.0,pipw,piph,active and (!chat_requested or with_chat) and sc_stat(lu_ctx(self),true,131)==1);
             lu_people_fill_image(self,2031,2794,pipw,piph);
-            lu_text(self,lu_get(self,2702),lu_cf("\xd0\x92\xd1\x8b"));
+            lu_text(self,lu_get(self,2702),lu_cf("You"));
             lu_people_color(lu_get(self,2702),0.12);
             lu_m1(lu_get(self,2702),lu_sel("setTextColor:"),lu_m0(lu_cls("NSColor"),lu_sel("whiteColor")));
             const own_camera:bool=sc_stat(lu_ctx(self),true,131)==1 and sc_stat(lu_ctx(self),true,130)==2 and lu_m0(lu_get(self,2031),lu_sel("image"))!=0;
             lu_people_place(self,2794,24.0+vw-pipw-12.0,82.0+vh-piph-14.0,pipw,piph,active and (!chat_requested or with_chat));
             lu_m1(lu_get(self,2031),lu_sel("setHidden:"),if(own_camera) 0 else 1);
             lu_people_place(self,2796,(pipw-64.0)/2.0,(piph-80.0)/2.0,64.0,64.0,!own_camera);
-            lu_text(self,lu_get(self,2702),lu_cf(if(own_camera) "\xd0\x92\xd1\x8b" else "\xd0\x92\xd1\x8b \xc2\xb7 \xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd0\xb0 \xd0\xb2\xd1\x8b\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb5\xd0\xbd\xd0\xb0"));
+            lu_text(self,lu_get(self,2702),lu_cf(if(own_camera) "You" else "You - camera off"));
             lu_people_place(self,2702,24.0+vw-pipw,82.0+vh-44.0,if(own_camera) 44.0 else pipw-16.0,24.0,active and (!chat_requested or with_chat));
             lu_real_set(lu_m0(lu_get(self,2702),lu_sel("layer")),lu_sel("setZPosition:"),2.0);
-            lu_text(self,lu_get(self,2795),lu_cf("\xd0\xa2\xd0\xb5\xd1\x81\xd1\x82\xd0\xbe\xd0\xb2\xd1\x8b\xd0\xb5 \xd0\xba\xd0\xb0\xd0\xb4\xd1\x80\xd1\x8b \xc2\xb7 \xd0\xbd\xd0\xb5 \xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd0\xb0"));
+            lu_text(self,lu_get(self,2795),lu_cf("Test frames - not a camera"));
             lu_people_color(lu_get(self,2795),0.08);
             lu_m1(lu_get(self,2795),lu_sel("setTextColor:"),lu_m0(lu_cls("NSColor"),lu_sel("systemYellowColor")));
             lu_people_place(self,2795,40.0,98.0,if(vw>400.0) 360.0 else vw-32.0,28.0,active and lu_qa() and sc_stat(lu_ctx(self),true,131)==2 and (!chat_requested or with_chat));
@@ -3257,16 +3314,14 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
             }
             const no_image:bool=lu_m0(lu_get(self,123),lu_sel("image"))==0;
             const stale:bool=lu_val(self,LP_REMOTE_SEEN)>0 and now-lu_val(self,LP_REMOTE_SEEN)>3000;
-            lu_text(self,lu_get(self,2797),lu_cf(if(no_image) "\xd0\x9e\xd0\xb6\xd0\xb8\xd0\xb4\xd0\xb0\xd0\xb5\xd0\xbc \xd0\xb2\xd0\xb8\xd0\xb4\xd0\xb5\xd0\xbe" else "\xd0\x9d\xd0\xbe\xd0\xb2\xd1\x8b\xd0\xb5 \xd0\xb2\xd0\xb8\xd0\xb4\xd0\xb5\xd0\xbe\xd0\xba\xd0\xb0\xd0\xb4\xd1\x80\xd1\x8b \xd0\xbd\xd0\xb5 \xd0\xbf\xd0\xbe\xd1\x81\xd1\x82\xd1\x83\xd0\xbf\xd0\xb0\xd1\x8e\xd1\x82"));
+            lu_text(self,lu_get(self,2797),lu_cf(if(no_image) "Waiting for video" else "No new video frames"));
             lu_m1(lu_get(self,2797),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),18.0));
             lu_people_place(self,2797,40.0,82.0+vh/2.0-16.0,vw-32.0,44.0,active and (!chat_requested or with_chat) and (no_image or stale));
             lu_m1(lu_get(self,2797),lu_sel("setAlignment:"),1);
             const capture:bool=sc_stat(lu_ctx(self),true,135)==1 and sc_stat(lu_ctx(self),true,136)==0;
             lu_m1(lu_get(self,374),lu_sel("setEnabled:"),if(capture) 1 else 0);
-            lu_people_title(self,374,if(!capture) "\xd0\x9c\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd \xd0\xbd\xd0\xb5 \xd0\xb2\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd1\x91\xd0\xbd \xd0\xb2 \xd1\x8d\xd1\x82\xd0\xbe\xd0\xbc \xd1\x81\xd0\xb5\xd0\xb0\xd0\xbd\xd1\x81\xd0\xb5" else if(sc_stat(lu_ctx(self),true,22)==0) "\xd0\x92\xd1\x8b\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c \xd0\xbc\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd" else "\xd0\x92\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c \xd0\xbc\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd");
-            lu_people_round(self,374,if(!capture or sc_stat(lu_ctx(self),true,22)!=0) "mic.slash" else "mic",false);
-            lu_text(self,lu_get(self,2705),lu_cf(if(capture) "\xd0\x9c\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd" else "\xd0\x91\xd0\xb5\xd0\xb7 \xd0\xbc\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd\xd0\xb0"));
-            lu_people_title(self,373,if(own_camera) "\xd0\x92\xd1\x8b\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c \xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd1\x83" else "\xd0\x92\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c \xd0\xba\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd1\x83");
+            lu_people_title(self,374,if(!capture) "Microphone is not enabled in this session" else if(sc_stat(lu_ctx(self),true,22)==0) "Mute microphone" else "Unmute microphone");
+            lu_people_title(self,373,if(own_camera) "Turn camera off" else "Turn camera on");
             lu_people_icon(self,373,if(own_camera) "video" else "video.slash");
             lu_m1(lu_get(self,2705),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),15.0));
             lu_m1(lu_get(self,2706),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),15.0));
@@ -3277,10 +3332,10 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
             lu_people_place(self,374,center-158.0,h-124.0,60.0,60.0,active);
             lu_people_place(self,373,center-30.0,h-124.0,60.0,60.0,active);
             lu_people_place(self,375,center+98.0,h-124.0,60.0,60.0,true);
-            lu_people_round(self,374,if(sc_stat(lu_ctx(self),true,22)==0) "mic" else "mic.slash",false);
+            lu_people_round(self,374,if(!capture or sc_stat(lu_ctx(self),true,22)!=0) "mic.slash" else "mic",false);
             lu_people_round(self,373,if(sc_stat(lu_ctx(self),true,131)==1) "video" else "video.slash",false);
             lu_people_round(self,375,"phone.down.fill",true);
-            lu_text(self,lu_get(self,2705),lu_cf("\xd0\x9c\xd0\xb8\xd0\xba\xd1\x80\xd0\xbe\xd1\x84\xd0\xbe\xd0\xbd"));lu_text(self,lu_get(self,2706),lu_cf("\xd0\x9a\xd0\xb0\xd0\xbc\xd0\xb5\xd1\x80\xd0\xb0"));lu_text(self,lu_get(self,2707),lu_cf("\xd0\x97\xd0\xb0\xd0\xb2\xd0\xb5\xd1\x80\xd1\x88\xd0\xb8\xd1\x82\xd1\x8c"));
+            lu_text(self,lu_get(self,2705),lu_cf(if(capture) "Microphone" else "No microphone"));lu_text(self,lu_get(self,2706),lu_cf("Camera"));lu_text(self,lu_get(self,2707),lu_cf("End"));
             lu_people_place(self,2705,center-188.0,h-55.0,120.0,24.0,active);
             lu_people_place(self,2706,center-60.0,h-55.0,120.0,24.0,active);
             lu_people_place(self,2707,center+68.0,h-55.0,120.0,24.0,true);
@@ -3298,7 +3353,7 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
                 const chat_x:f64=if(with_chat) 48.0+vw else 24.0;
                 const chat_w:f64=if(with_chat) w-vw-72.0 else w-48.0;
                 if(chat==0 or chat>=5){
-                    lu_people_title(self,302,"\xd0\x9f\xd0\xbe\xd0\xb4\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd0\xb8\xd1\x82\xd1\x8c \xd1\x87\xd0\xb0\xd1\x82");
+                    lu_people_title(self,302,"Connect chat");
                     lu_m1(lu_get(self,302),lu_sel("setAccessibilityLabel:"),lu_m0(lu_get(self,302),lu_sel("title")));
                     lu_m1(lu_get(self,302),lu_sel("setToolTip:"),lu_m0(lu_get(self,302),lu_sel("title")));
                     lu_m1(lu_get(self,302),lu_sel("setImage:"),0);
@@ -3306,7 +3361,7 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
                     lu_people_place(self,302,chat_x,90.0,chat_w,34.0,true);
                 }
                 if(chat==1){
-                    lu_text(self,lu_get(self,2798),lu_cf("\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd1\x8f\xd0\xb5\xd0\xbc \xd1\x87\xd0\xb0\xd1\x82"));
+                    lu_text(self,lu_get(self,2798),lu_cf("Connecting chat"));
                     lu_people_place(self,2798,chat_x,92.0,chat_w,28.0,true);
                 }
                 if(chat==2 or chat==3){
@@ -3345,23 +3400,23 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
     lu_people_place(self,2730,center-spread-40.0,224.0,80.0,72.0,true);
     lu_people_place(self,2731,center-40.0,220.0,80.0,80.0,true);
     lu_people_place(self,2732,center+spread-40.0,224.0,80.0,72.0,true);
-    lu_people_symbol(self,2731,if(!verified) "network" else if(lu_val(self,141)==2) "point.3.connected.trianglepath.dotted" else if(lu_val(self,141)==1 and dn_state(lu_val(self,130),3)!=1) "globe" else "link","\xd0\x9c\xd0\xb0\xd1\x80\xd1\x88\xd1\x80\xd1\x83\xd1\x82 \xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f");
+    lu_people_symbol(self,2731,if(!verified) "network" else if(lu_val(self,141)==2) "point.3.connected.trianglepath.dotted" else if(lu_val(self,141)==1 and dn_state(lu_val(self,130),3)!=1) "globe" else "link","Session route");
     lu_people_place(self,2713,center-spread+58.0,265.0,spread-116.0,1.0,true);
     lu_people_place(self,2714,center+58.0,265.0,spread-116.0,1.0,true);
     lu_people_place(self,2733,center-spread+43.0,250.0,20.0,24.0,verified);
     lu_people_place(self,2734,center+spread+43.0,250.0,20.0,24.0,verified);
-    lu_text(self,lu_get(self,2724),lu_cf("\xd0\x9c\xd0\xbe\xd0\xb9 Mac"));
-    lu_text(self,lu_get(self,2725),lu_cf(if(!verified) "\xd0\x9c\xd0\xb0\xd1\x80\xd1\x88\xd1\x80\xd1\x83\xd1\x82 \xd0\xbd\xd0\xb5 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd" else if(lu_val(self,141)==2) "Mesh \xc2\xb7 \xd1\x83\xd0\xb7\xd0\xbb\xd1\x8b \xd0\xbd\xd0\xb5 \xd1\x80\xd0\xb0\xd1\x81\xd0\xba\xd1\x80\xd1\x8b\xd1\x82\xd1\x8b" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "\xd0\x9d\xd0\xb0\xd0\xbf\xd1\x80\xd1\x8f\xd0\xbc\xd1\x83\xd1\x8e" else "\xd0\x98\xd0\xbd\xd1\x82\xd0\xb5\xd1\x80\xd0\xbd\xd0\xb5\xd1\x82"));
+    lu_text(self,lu_get(self,2724),lu_cf("My Mac"));
+    lu_text(self,lu_get(self,2725),lu_cf(if(!verified) "Route not verified" else if(lu_val(self,141)==2) "Mesh - nodes not disclosed" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "Direct" else "Internet"));
     lu_text(self,lu_get(self,2726),lu_m0(lu_get(self,2022),lu_sel("stringValue")));
     lu_people_place(self,2724,center-spread-100.0,306.0,200.0,28.0,true);
     lu_people_place(self,2725,center-140.0,306.0,280.0,28.0,true);
     lu_people_place(self,2726,center+spread-100.0,306.0,200.0,28.0,true);
     lu_m1(lu_get(self,2724),lu_sel("setAlignment:"),1);lu_m1(lu_get(self,2725),lu_sel("setAlignment:"),1);lu_m1(lu_get(self,2726),lu_sel("setAlignment:"),1);
-    lu_text(self,lu_get(self,2727),lu_cf(if(verified) "\xd0\xa1\xd0\xba\xd0\xb2\xd0\xbe\xd0\xb7\xd0\xbd\xd0\xbe\xd0\xb5 \xd1\x88\xd0\xb8\xd1\x84\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb0\xd0\xbd\xd0\xb8\xd0\xb5 \xc2\xb7 \xd0\xba\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd" else "\xd0\xa1\xd1\x80\xd0\xb0\xd0\xb2\xd0\xbd\xd0\xb8\xd1\x82\xd0\xb5 \xd0\xba\xd0\xbe\xd0\xb4\xd1\x8b \xd0\xbf\xd0\xbe\xd1\x81\xd0\xbb\xd0\xb5 \xd1\x83\xd1\x81\xd1\x82\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2\xd0\xbb\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f \xd1\x81\xd0\xb2\xd1\x8f\xd0\xb7\xd0\xb8"));
+    lu_text(self,lu_get(self,2727),lu_cf(if(verified) "End-to-end encrypted - code verified" else "Compare codes after connecting"));
     lu_people_place(self,2727,sx,374.0,section,28.0,true);lu_m1(lu_get(self,2727),lu_sel("setAlignment:"),1);
     lu_people_place(self,2715,sx,455.0,section,1.0,true);
     lu_people_place(self,2716,sx,546.0,section,1.0,true);
-    lu_text(self,lu_get(self,2728),lu_cf("\xd0\x9f\xd0\xbe\xd0\xbc\xd0\xbe\xd0\xb3\xd0\xb0\xd1\x82\xd1\x8c \xd1\x81\xd0\xb5\xd1\x82\xd0\xb8"));
+    lu_text(self,lu_get(self,2728),lu_cf("Help the network"));
     lu_m1(lu_get(self,2728),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("boldSystemFontOfSize:"),18.0));
     lu_people_place(self,2728,sx,474.0,section-100.0,28.0,true);
     lu_people_place(self,2721,sx+section-64.0,482.0,60.0,32.0,true);
@@ -3370,7 +3425,7 @@ fn lu_people_refined_layout(self:u64,w:f64,h:f64,chat:u32,audio:u32,panel:u64)->
     lu_people_place(self,2051,sx,504.0,section-84.0,40.0,true);
     lu_people_place(self,365,sx,558.0,section,42.0,true);
     lu_people_place(self,377,sx+section-32.0,566.0,32.0,30.0,true);
-    lu_people_title(self,377,"\xd0\x94\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd1\x8b\xd0\xb5 \xd1\x83\xd1\x81\xd1\x82\xd1\x80\xd0\xbe\xd0\xb9\xd1\x81\xd1\x82\xd0\xb2\xd0\xb0");lu_people_icon(self,377,"chevron.right");
+    lu_people_title(self,377,"Trusted devices");lu_people_icon(self,377,"chevron.right");
     lu_m1(lu_get(self,377),lu_sel("setBordered:"),0);
     lu_people_place(self,2718,sx,610.0,section,1.0,true);
     lu_m1(lu_get(self,2724),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),18.0));
@@ -3462,14 +3517,14 @@ fn lu_people_refined_header(self:u64,w:f64,h:f64,chat:u32,audio:u32,rail:f64)->v
     lu_m1(button,lu_sel("setBordered:"),0);
     lu_m1(button,lu_sel("setAlignment:"),0);
     lu_m1(button,lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),if(compact) @as(f64,12.0) else 14.0));
-    lu_m1(button,lu_sel("setAccessibilityLabel:"),lu_cf("\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5"));
+    lu_m1(button,lu_sel("setAccessibilityLabel:"),lu_cf("Connection"));
     lu_m1(button,lu_sel("setToolTip:"),route);
     const symbol:[]const u8=if(!verified) "network" else if(lu_val(self,141)==2) "point.3.connected.trianglepath.dotted" else if(lu_val(self,141)==0 or dn_state(lu_val(self,130),3)==1) "link" else "globe";
-    lu_m1(button,lu_sel("setImage:"),lu_m2(lu_cls("NSImage"),lu_sel("imageWithSystemSymbolName:accessibilityDescription:"),lu_cf(symbol),lu_cf("\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd0\xb5")));
+    lu_m1(button,lu_sel("setImage:"),lu_m2(lu_cls("NSImage"),lu_sel("imageWithSystemSymbolName:accessibilityDescription:"),lu_cf(symbol),lu_cf("Connection")));
     lu_m1(button,lu_sel("setImagePosition:"),2);
     lu_m1(lu_get(self,2799),lu_sel("setContentTintColor:"),lu_m0(lu_cls("NSColor"),lu_sel("systemGreenColor")));
-    lu_people_symbol(self,2789,"lock","\xd0\x9a\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd");
-    lu_text(self,lu_get(self,2792),lu_cf("\xd0\x9a\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd"));
+    lu_people_symbol(self,2789,"lock","Code verified");
+    lu_text(self,lu_get(self,2792),lu_cf("Code verified"));
     lu_m1(lu_get(self,2792),lu_sel("setFont:"),lu_font(lu_cls("NSFont"),lu_sel("systemFontOfSize:"),14.0));
     if(call){
         lu_people_place(self,2022,64.0,22.0,if(w>760.0) 116.0 else w-140.0,30.0,true);
@@ -3486,7 +3541,7 @@ fn lu_people_refined_header(self:u64,w:f64,h:f64,chat:u32,audio:u32,rail:f64)->v
     lu_people_place(self,2700,x,14.0,avatar_size,avatar_size,selected);
     lu_people_place(self,2022,x+(if(compact) @as(f64,48.0) else 70.0),14.0,if(compact) cw-96.0 else cw-220.0,30.0,true);
     if(compact){
-        lu_text(self,lu_get(self,2701),lu_cf(if(verified) "\xd0\x92 \xd1\x81\xd0\xb5\xd1\x82\xd0\xb8 \xc2\xb7 \xd0\xba\xd0\xbe\xd0\xb4 \xd1\x81\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd" else if(chat==1) "\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd1\x8f\xd0\xb5\xd0\xbc\xd1\x81\xd1\x8f" else "\xd0\x9d\xd0\xb5 \xd0\xbf\xd0\xbe\xd0\xb4\xd0\xba\xd0\xbb\xd1\x8e\xd1\x87\xd1\x91\xd0\xbd"));
+        lu_text(self,lu_get(self,2701),lu_cf(if(verified) "Online - code verified" else if(chat==1) "Connecting" else "Not connected"));
         lu_people_place(self,2701,x+16.0,48.0,cw-16.0,22.0,selected);
         lu_people_place(self,2799,x,54.0,8.0,8.0,selected and verified);
         lu_people_place(self,376,x,72.0,cw,24.0,selected);
@@ -3497,7 +3552,7 @@ fn lu_people_refined_header(self:u64,w:f64,h:f64,chat:u32,audio:u32,rail:f64)->v
         lu_people_place(self,2032,x,166.0,cw,h-268.0,selected);
     }
     else{
-        lu_text(self,lu_get(self,2701),lu_cf(if(verified) "\xd0\x92 \xd1\x81\xd0\xb5\xd1\x82\xd0\xb8" else if(chat==1) "\xd0\xa1\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd1\x8f\xd0\xb5\xd0\xbc\xd1\x81\xd1\x8f" else "\xd0\x9d\xd0\xb5\xd1\x82 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xbe\xd0\xb3\xd0\xbe \xd1\x81\xd0\xbe\xd0\xb5\xd0\xb4\xd0\xb8\xd0\xbd\xd0\xb5\xd0\xbd\xd0\xb8\xd1\x8f"));
+        lu_text(self,lu_get(self,2701),lu_cf(if(verified) "Online" else if(chat==1) "Connecting" else "No verified connection"));
         lu_people_place(self,2701,x+86.0,46.0,if(verified) 74.0 else cw-86.0,22.0,selected);
         lu_people_place(self,2799,x+70.0,53.0,8.0,8.0,selected and verified);
         lu_people_place(self,2717,x+168.0,48.0,1.0,16.0,selected and verified);
@@ -3584,4 +3639,258 @@ test restored_connection_and_closed_call_chat_never_open_reads {
     assert !lu_people_read_lifecycle(1,0,true,true,false,true);
     assert !lu_people_read_lifecycle(1,0,true,false,true,true);
     assert !lu_people_read_lifecycle(1,0,true,false,false,false);
+}
+
+
+// QA-only counters observe actual NSImageView assignments, never received serials.
+// They do not measure physical display scanout. Reports remain on the chrome cadence.
+fn lu_video_metrics_state(self:u64,create:bool)->u64 {
+    // An interned selector is a distinct association key; fields belong to a private holder.
+    const key:u64=lu_sel("t27VideoPaintMetrics");
+    var state:u64=lu_get(self,key);
+    if(state==0 and create){
+        state=lu_auto(lu_m0(lu_cls("NSObject"),lu_sel("new")));
+        if(state!=0){ lu_set(self,key,state,1); }
+    }
+    return state;
+}
+fn lu_video_metric(self:u64,own:bool,k:u64)->u64 {
+    return if(k<6) lu_val(lu_video_metrics_state(self,false),1+(if(own) @as(u64,6) else 0)+k) else 0;
+}
+fn lu_video_metrics_reset(self:u64)->void {
+    if(lu_val(self,116)!=1){ return; }
+    const state:u64=lu_video_metrics_state(self,true);
+    var i:u64=0;
+    while(i<12){ lu_mark(state,1+i,0); i=i+1; }
+    lu_mark(state,99,0);
+    var size:u64=20;
+    while(size<24){ lu_mark(state,size,0);size=size+1; }
+}
+pub fn lu_video_paint_gap(last:u64,now:u64)->u64 {
+    return if(last!=0 and now>=last) now-last else 0;
+}
+fn lu_video_paint_note(self:u64,image:u64,own:bool)->void {
+    if(lu_val(self,116)!=1 or lu_mobile(self) or image==0){ return; }
+    const view:u64=lu_get(self,if(own) 2031 else 123);
+    if(lu_bool_result(lu_m0(view,lu_sel("isHiddenOrHasHiddenAncestor")))){ return; }
+    const state:u64=lu_video_metrics_state(self,true);
+    if(state==0){ return; }
+    const base:u64=1+(if(own) @as(u64,6) else 0);
+    const now:u64=lu_people_clock(6)/1000;
+    const gap:u64=lu_video_paint_gap(lu_val(state,base+4),now);
+    if(lu_val(state,base)==0){ lu_mark(state,base+3,now); }
+    lu_mark(state,base,lu_val(state,base)+1);
+    lu_mark(state,base+4,now);
+    if(gap>lu_val(state,base+5)){ lu_mark(state,base+5,gap); }
+    const reps:u64=lu_m0(image,lu_sel("representations"));
+    const rep:u64=if(lu_m0(reps,lu_sel("count"))>0) lu_m1(reps,lu_sel("objectAtIndex:"),0) else 0;
+    lu_mark(state,base+1,lu_m0(rep,lu_sel("pixelsWide")));
+    lu_mark(state,base+2,lu_m0(rep,lu_sel("pixelsHigh")));
+    if(!own){
+        const w:u64=lu_val(state,base+1);
+        const h:u64=lu_val(state,base+2);
+        const size:u64=if(w==1280 and h==720) 20 else if(w==848 and h==480) 21 else if(w==640 and h==360) 22 else 23;
+        lu_mark(state,size,lu_val(state,size)+1);
+    }
+}
+test video_paint_metrics_are_monotonic_and_separate_from_chrome_state {
+    assert lu_video_paint_gap(0,100)==0;
+    assert lu_video_paint_gap(100,33433)==33333;
+    assert lu_video_paint_gap(100,99)==0;
+    assert lu_video_paint_gap(100,100)==0;
+}
+
+fn lu_legacy_video_render(self:u64)->void {
+    const p:u64=lu_ctx(self);
+    const serial:u64=sc_video_stat(p,18);
+    if(serial!=0 and serial!=lu_val(self,124) and sc_state(p,true)==4) {
+        const data:u64=sc_video_data(p);
+        if(data!=0) {
+            const image:u64=lu_auto(lu_m1(lu_m0(lu_cls(if(lu_mobile(self)) "UIImage" else "NSImage"),lu_sel("alloc")),lu_sel("initWithData:"),data));
+            if(image!=0) {
+                lu_m1(lu_get(self,123),lu_sel("setImage:"),image);
+                lu_video_paint_note(self,image,false);
+                lu_mark(self,124,serial);
+            }
+            lu_release(data);
+        }
+    }
+    if(sc_state(p,true)!=4) {
+        lu_m1(lu_get(self,2031),lu_sel("setImage:"),0);
+        lu_mark(self,124,0);
+        lu_m1(lu_get(self,123),lu_sel("setImage:"),0);
+    }
+}
+
+
+fn lu_video_present_state(self:u64)->u64 {
+    const key:u64=lu_sel("t27VideoPresentationState");
+    var state:u64=lu_get(self,key);
+    if(state==0){
+        state=lu_auto(lu_m0(lu_cls("NSObject"),lu_sel("new")));
+        if(state!=0){ lu_set(self,key,state,1); }
+    }
+    return state;
+}
+fn lu_video_native_image(pb:u64)->u64 {
+    if(pb==0){ return 0; }
+    var cg:[1]u64=undefined;
+    cg[0]=0;
+    const result:i32=lu_pixel_image(pb,0,cg);
+    var image:u64=0;
+    if(result==0 and cg[0]!=0){
+        const rep:u64=lu_auto(lu_m1(
+            lu_m0(lu_cls("NSBitmapImageRep"),lu_sel("alloc")),lu_sel("initWithCGImage:"),cg[0]
+        ));
+        if(rep!=0){
+            image=lu_auto(lu_point(
+                lu_m0(lu_cls("NSImage"),lu_sel("alloc")),lu_sel("initWithSize:"),
+                @as(f64,@floatFromInt(lu_pixel_width(pb))),@as(f64,@floatFromInt(lu_pixel_height(pb)))
+            ));
+            lu_m1(image,lu_sel("addRepresentation:"),rep);
+        }
+    }
+    if(cg[0]!=0){ lu_cg_release(cg[0]); }
+    lu_pixel_release(pb);
+    return image;
+}
+// Present the newest frame independently of chrome, without layout or disk I/O on this path.
+fn lu_video_present(self:u64)->void {
+    const p:u64=lu_ctx(self);
+    const state:u64=lu_video_present_state(self);
+    if(sc_state(p,true)!=4){
+        if(lu_val(state,3)!=0){
+            lu_m1(lu_get(self,123),lu_sel("setImage:"),0);
+            lu_m1(lu_get(self,2031),lu_sel("setImage:"),0);
+            lu_mark(self,124,0);
+            lu_mark(state,1,0);
+            lu_mark(state,2,0);
+            lu_mark(state,3,0);
+        }
+        return;
+    }
+    if(lu_val(state,3)==0){ lu_mark(state,3,1); }
+    const own_view:u64=lu_get(self,2031);
+    if(sc_stat(p,true,131)!=1 and lu_m0(own_view,lu_sel("image"))!=0){
+        lu_m1(own_view,lu_sel("setImage:"),0);
+    }
+    if(lu_val(self,115)!=1){ return; }
+    // The decoded/camera mailboxes already cap the source rate. Poll every native tick so jittered30Hz
+    // arrivals are not resampled by a second33ms clock. Conversion happens only for a newly owned buffer.
+    const remote:u64=lu_get(self,123);
+    if(remote!=0 and !lu_bool_result(lu_m0(remote,lu_sel("isHiddenOrHasHiddenAncestor")))){
+        const pixel:u64=sc_video_pixel(p,false);
+        var image:u64=lu_video_native_image(pixel);
+        const serial:u64=sc_video_stat(p,18);
+        // A consumed decoded frame supersedes the obsolete startup JPEG in this same poll.
+        if(pixel!=0){ lu_mark(state,2,serial); }
+        if(image==0 and serial!=0 and serial!=lu_val(state,2)){
+            const data:u64=sc_video_data(p);
+            if(data!=0){
+                image=lu_auto(lu_m1(lu_m0(lu_cls("NSImage"),lu_sel("alloc")),lu_sel("initWithData:"),data));
+                lu_release(data);
+                if(image!=0){ lu_mark(state,2,serial); }
+            }
+        }
+        if(image!=0){
+            lu_m1(remote,lu_sel("setImage:"),image);
+            lu_mark(self,124,lu_val(self,124)+1);
+            lu_video_paint_note(self,image,false);
+        }
+    }
+    const own:u64=lu_get(self,2031);
+    if(own!=0 and sc_stat(p,true,131)==1 and !lu_bool_result(lu_m0(lu_get(self,2794),lu_sel("isHiddenOrHasHiddenAncestor")))){
+        const image:u64=lu_video_native_image(sc_video_pixel(p,true));
+        if(image!=0){
+            lu_m1(own,lu_sel("setImage:"),image);
+            lu_mark(self,2055,lu_val(self,2055)+1);
+            lu_video_paint_note(self,image,true);
+        }
+    }
+}
+
+
+
+fn lu_pixel_create(a:u64,w:u64,h:u64,format:u32,attrs:u64,out:[1]u64)->i32 { return @extern("CVPixelBufferCreate"); }
+/// Main-thread QA only: exercise the real pixel-buffer/CGImage/NSImage ABI without camera or files.
+fn lu_video_image_probe()->u64 {
+    var pixel:[1]u64=undefined;
+    pixel[0]=0;
+    if(lu_pixel_create(0,1280,720,1111970369,0,pixel)!=0 or pixel[0]==0){ return 2; }
+    const image:u64=lu_video_native_image(pixel[0]);
+    if(image==0){ return 3; }
+    const reps:u64=lu_m0(image,lu_sel("representations"));
+    if(lu_m0(reps,lu_sel("count"))==0){ return 4; }
+    const rep:u64=lu_m1(reps,lu_sel("objectAtIndex:"),0);
+    const w:u64=lu_m0(rep,lu_sel("pixelsWide"));
+    const h:u64=lu_m0(rep,lu_sel("pixelsHigh"));
+    return if(w==1280 and h==720) 1 else 1000000000+w*10000+h;
+}
+
+// One immutable snapshot at a time. Slow QA storage never blocks native media or queues stale reports.
+fn lu_qa_queue(priority:i64,flags:u64)->u64 { return @extern("dispatch_get_global_queue"); }
+fn lu_qa_async(queue:u64,job:u64,entry:u64)->void { @extern("dispatch_async_f"); }
+fn lu_qa_writer(self:u64)->u64 {
+    const key:u64=lu_sel("t27QASnapshotWriter");
+    var state:u64=lu_get(self,key);
+    if(state==0){ state=lu_auto(lu_m0(lu_cls("NSObject"),lu_sel("new")));lu_set(self,key,state,1); }
+    return state;
+}
+fn lu_qa_busy(state:u64,busy:u64)->void {
+    // Atomic retained association: the worker and main thread share only this flag.
+    lu_set(state,1,lu_m1(lu_cls("NSNumber"),lu_sel("numberWithUnsignedLongLong:"),busy),769);
+}
+fn lu_qa_write(state:u64,data:u64,file:u64)->void {
+    if(data==0 or file==0 or state==0 or lu_val(state,1)!=0){ return; }
+    const entry:u64=lu_symbol(18446744073709551614,"lu_qa_write_job");
+    const queue:u64=lu_qa_queue(0,0);
+    if(entry==0 or queue==0){ return; }
+    if(data==99){ lu_qa_write_job(0); }
+    const job:u64=lu_m0(lu_cls("NSMutableArray"),lu_sel("new"));
+    lu_m1(job,lu_sel("addObject:"),data);
+    lu_m1(job,lu_sel("addObject:"),file);
+    lu_m1(job,lu_sel("addObject:"),state);
+    lu_qa_busy(state,1);
+    lu_qa_async(queue,job,entry);
+}
+pub fn lu_qa_write_job(job:u64)->void {
+    if(job==0){ return; }
+    const pool:u64=lu_m0(lu_cls("NSAutoreleasePool"),lu_sel("new"));
+    const data:u64=lu_m1(job,lu_sel("objectAtIndex:"),0);
+    const file:u64=lu_m1(job,lu_sel("objectAtIndex:"),1);
+    const state:u64=lu_m1(job,lu_sel("objectAtIndex:"),2);
+    lu_m2(data,lu_sel("writeToFile:atomically:"),file,1);
+    lu_qa_busy(state,0);
+    lu_release(job);
+    lu_m0(pool,lu_sel("drain"));
+}
+test empty_snapshot_job_is_safe {
+    lu_qa_write_job(0);
+}
+
+fn lu_video_trace_report(d:u64,p:u64)->void {
+    if(!lu_qa()){ return; }
+    const count:u64=sc_stat(p,true,399);
+    const rows:u64=lu_new("NSMutableArray");
+    var sequence:u64=if(count>6) count-6 else 0;
+    while(sequence<count){
+        const at:u32=400+@as(u32,@intCast(sequence%6))*12;
+        const row:u64=lu_new("NSMutableDictionary");
+        lu_record(row,"sequence",sequence+1);
+        lu_record(row,"elapsedMS",sc_stat(p,true,at));
+        lu_record(row,"spanMS",sc_stat(p,true,at+1));
+        lu_record(row,"done",sc_stat(p,true,at+2));
+        lu_record(row,"lost",sc_stat(p,true,at+3));
+        lu_record(row,"underruns",sc_stat(p,true,at+4));
+        lu_record(row,"rxFPS",sc_stat(p,true,at+5));
+        lu_record(row,"txFPS",sc_stat(p,true,at+6));
+        lu_record(row,"beforeRung",sc_stat(p,true,at+7));
+        lu_record(row,"beforeKbps",sc_stat(p,true,at+8));
+        lu_record(row,"afterRung",sc_stat(p,true,at+9));
+        lu_record(row,"afterKbps",sc_stat(p,true,at+10));
+        lu_record(row,"action",sc_stat(p,true,at+11));
+        lu_m1(rows,lu_sel("addObject:"),row);
+        sequence=sequence+1;
+    }
+    lu_m2(d,lu_sel("setObject:forKey:"),rows,lu_cf("videoAdaptationTrace"));
 }

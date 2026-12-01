@@ -18577,6 +18577,9 @@ pub fn main() -> void {
     if (launch_bridge_listen(lf_bridge_off, lf_brn, lf_bridge_on)) {
         br_bridge_fd = bridge_listen();
     }
+    var people_last_view:u64=0;
+    var people_last_frame:[4]f64=[0.0,0.0,0.0,0.0];
+    var people_last_cursor:u64=0;
     while (msg_test(win, s_visible)) {
         const pool : u64 = pool_push();
         msg_point(msg1(win, s_value, k_mouse), s_get, pt);
@@ -20246,6 +20249,8 @@ pub fn main() -> void {
         }
         if (menu_open(state) == false) { cons2 = false; }
         if (dcv[D_LIVE] != 0 and (menu_open(state) == false or (shown == PETAL_CHAT and cons2 == false and dcv[D_LIVE] != PEOPLE_LIVE))) { live_hide(dcv[0..512]); }
+        const people_mounted:bool=menu_open(state) and shown==PETAL_CHAT and dcv[D_LIVE]==PEOPLE_LIVE and dcv[D_WEB]!=0;
+        if(!people_mounted){ people_last_view=0; }
         // B / K / Q. the tool pages' host feeds: reap finished jobs every frame, start a refresh while the page is open
         const tpk2 : u32 = page_kind(letter_of_petal(shown));
         const open2 : bool = menu_open(state) and ma >= 0.5 and shown != PETAL_CHAT and tgv[TPG_DASH] == 0 and dcv[D_LIVE] == 0;
@@ -20409,13 +20414,22 @@ pub fn main() -> void {
         }
         orbit_tick(tgv[0..TPG_N], z, sw, sh, mx, my, orbit_clock(lf_still), tgv[TPG_O_RMSYS] != 0);
         if (menu_open(state) and (shown != PETAL_CHAT or cons2 or dcv[D_LIVE] == PEOPLE_LIVE)) {
-            dash_tick(dcv[0..512], gal[0..49152], gt[0..2560], dhb[0..dhn], jpid[0..6], jwi[0..6], now);
-            thumbs_load(dcv[0..512], gal[0..49152], gt[0..2560], dhb[0..dhn]);
+            if(people_background_feed_allowed(people_mounted)){
+                dash_tick(dcv[0..512], gal[0..49152], gt[0..2560], dhb[0..dhn], jpid[0..6], jwi[0..6], now);
+                thumbs_load(dcv[0..512], gal[0..49152], gt[0..2560], dhb[0..dhn]);
+            }
             if (dcv[D_WEB] != 0) {
                 const wcx : f64 = content_x(home_ws(ws), side_px);
                 const wvt : f64 = home_view_top();
                 const wsc : f64 = fit(fr[2], fr[3], sw, sh);
-                if(dcv[D_LIVE]==PEOPLE_LIVE){msg_rect(dcv[D_WEB],sel("setFrame:"),view_x(wcx,fr[2],sw,wsc),view_y(wvt,sh-wvt-FOOT_H,fr[3],sh,wsc),(sw-wcx)*wsc,(sh-wvt-FOOT_H)*wsc);}
+                if(dcv[D_LIVE]==PEOPLE_LIVE){
+                    const target:[4]f64=[view_x(wcx,fr[2],sw,wsc),view_y(wvt,sh-wvt-FOOT_H,fr[3],sh,wsc),(sw-wcx)*wsc,(sh-wvt-FOOT_H)*wsc];
+                    if(people_host_frame_changed(people_last_view,dcv[D_WEB],people_last_frame,target)){
+                        msg_rect(dcv[D_WEB],sel("setFrame:"),target[0],target[1],target[2],target[3]);
+                        people_last_frame=target;
+                        people_last_view=dcv[D_WEB];
+                    }
+                }
                 else{msg_rect(dcv[D_WEB], sel("setFrame:"), view_x(live_x(wcx), fr[2], sw, wsc), view_y(live_y(wvt), live_h(sh, wvt), fr[3], sh, wsc), live_w(sw, wcx) * wsc, live_h(sh, wvt) * wsc);}
             }
         }
@@ -20932,13 +20946,14 @@ pub fn main() -> void {
         if (hs_on(sw, HS_PROFILE) and gha_peer_hit(mx, my, pf_peer_anchor(sw, pf_hdr_ready(tgv[0..TPG_N])), TITLE_H, pf_title_brand_end(kit, sw), @as(u32, tbv[TBO_PF + PF_PEER_N])) < GHA_MAX_PEERS) { on_control = true; }
         if (pfp and (on_panel_close(mx, my, sw, WS_TOP) or prf_panel_hit_d(mx, my, qp_left(sw), QP_W, WS_TOP, pf_has(tbv[TBO_PF .. TBO_PF + PF_CAP]), prf_squeeze(WS_TOP, sh)) != PRF_H_NONE or on_pf_cancel(mx, my, qp_left(sw), WS_TOP - prf_squeeze(WS_TOP, sh)) or gha_extra_hit(mx, my, qp_left(sw), QP_W, WS_TOP - prf_squeeze(WS_TOP, sh)) != GHA_H_NONE)) { on_control = true; }
         if (qp and (on_panel_close(mx, my, sw, WS_TOP) or on_god(mx, my, sw, WS_TOP) or ((sug != A_NONE or evd != 0) and (on_confirm(mx, my, sw, WS_TOP) or on_dismiss(mx, my, sw, WS_TOP))))) { on_control = true; }
-        if (side_drag or ((screen or hscreen) and on_ledge(mx, my, sws, side_px))) {
-            msg0(resize_lr, s_cursor_set);
-        } else         if (br_rdrag or (frm and br_on_redge(tgv[0..TPG_N], mx, my, sw))) {
-            msg0(resize_lr, s_cursor_set);
-        } else if (br_ddrag or (tpg and tpk == PAGE_BROWSER and tgv[TPG_DASH] == 0 and br_on_dedge(tgv[0..TPG_N], mx, my, sh, content_x(home_ws(ws), side_px), br_hdr_sw(tpk, tgv[0..TPG_N], sw)))) {
-            msg0(resize_ud, s_cursor_set);
-        } else if (hov != PETAL_NONE or on_control) { msg0(hand, s_cursor_set); } else { msg0(arrow, s_cursor_set); }
+        const cursor_lr:bool=side_drag or ((screen or hscreen) and on_ledge(mx,my,sws,side_px)) or br_rdrag or (frm and br_on_redge(tgv[0..TPG_N],mx,my,sw));
+        const cursor_ud:bool=br_ddrag or (tpg and tpk==PAGE_BROWSER and tgv[TPG_DASH]==0 and br_on_dedge(tgv[0..TPG_N],mx,my,sh,content_x(home_ws(ws),side_px),br_hdr_sw(tpk,tgv[0..TPG_N],sw)));
+        const requested_cursor:u64=if(cursor_lr) resize_lr else if(cursor_ud) resize_ud else if(hov!=PETAL_NONE or on_control) hand else arrow;
+        const native_cursor:bool=people_mounted and !cursor_lr and !cursor_ud and mx>=content_x(home_ws(ws),side_px) and my>=home_view_top() and my<sh-FOOT_H;
+        if(people_shell_cursor_due(people_mounted,people_last_cursor,requested_cursor,native_cursor)){
+            msg0(requested_cursor,s_cursor_set);
+        }
+        people_last_cursor=if(native_cursor) 0 else requested_cursor;
         // P. the panel's flag byte is what draw() reads; the frame key folds in the whole profile region, so a typed
         // letter, a status line or a picture changes it and the frame is drawn
         if (pfp) { tbv[TBO_PF + PF_OPEN] = 1; } else { tbv[TBO_PF + PF_OPEN] = 0; }
@@ -24562,4 +24577,13 @@ test live_people_qa_missing_isolation_fails_before_startup {
     assert gw_people_qa_start_allowed(false,false);
     assert gw_people_qa_start_allowed(true,true);
     assert !gw_people_qa_start_allowed(true,false);
+}
+
+// A mounted native People view owns its controls; hidden dashboard feeds resume on Back.
+pub fn people_background_feed_allowed(mounted:bool)->bool { return !mounted; }
+pub fn people_shell_cursor_due(mounted:bool,previous:u64,requested:u64,native_content:bool)->bool {
+    return !mounted or (!native_content and previous!=requested);
+}
+pub fn people_host_frame_changed(previous:u64,current:u64,old:[4]f64,next:[4]f64)->bool {
+    return previous!=current or old[0]!=next[0] or old[1]!=next[1] or old[2]!=next[2] or old[3]!=next[3];
 }

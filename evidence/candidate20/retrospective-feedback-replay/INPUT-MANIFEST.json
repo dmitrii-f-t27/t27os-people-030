@@ -1,0 +1,21 @@
+{
+  "capturedCandidate": 19,
+  "receiptSHA256": "d8cd0941303aed1300a66101983f2e058d788ad8df9db1a55306245a487b9369",
+  "legacyComparison": "retrospective frozen final13 policy, not a backdated live run",
+  "legacyPolicySHA256": "a0d8909d16a6e91f2680318364cfb4fdc990e6beea6187576889b179779e5a0b",
+  "currentPolicySHA256": "17616aa8f7beddd3c9807c1dd22ecc08c8a576814496b48419fc067cb5b7e9ac",
+  "endpoints": [
+    {
+      "endpoint": 0,
+      "reports": 72,
+      "sequenceCompleteFromOne": true,
+      "lastRung": 0
+    },
+    {
+      "endpoint": 1,
+      "reports": 74,
+      "sequenceCompleteFromOne": true,
+      "lastRung": 0
+    }
+  ]
+}

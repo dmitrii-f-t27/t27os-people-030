@@ -1,0 +1,22 @@
+{
+  "candidate": 20,
+  "passed": true,
+  "chain": "source2 synthetic call -> Stop/End -> reverse real camera call answered receive-only",
+  "verification": "same pinned peer previously compared; current codes compared if either core waits inVERIFY",
+  "currentCodeComparisonNeeded": true,
+  "cameraImagesSaved": false,
+  "receiverMicrophoneCaptureActive": 0,
+  "receiverInputCallbacks": 0,
+  "receiverVideoSource": 0,
+  "receiverPhysicalCameraCounterDelta": 0,
+  "receiverEncoderBound": 0,
+  "receiverDecoderBound": 1,
+  "receiverDecodedPixels": [
+    1280,
+    720
+  ],
+  "receiverDecodedFramesDelta": 30,
+  "receiverNonzeroPlayback": 73692,
+  "senderCodecMode": 1,
+  "senderRealCaptureFrames": 183
+}

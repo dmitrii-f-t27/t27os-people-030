@@ -1,0 +1,6 @@
+FAIL local_camera_can_use_its_bound_h264_encoder: assert failed at line 3 (assert)
+FAIL local_receive_only_can_advertise_its_bound_decoder: assert failed at line 4 (assert)
+PASS legacy_nonlocal_codec_behavior_is_preserved
+PeopleLocalCodecProbe: runtime asserts 3
+PeopleLocalCodecProbe: ct-verified 0
+PeopleLocalCodecProbe: 1 passed, 2 failed, 3 total

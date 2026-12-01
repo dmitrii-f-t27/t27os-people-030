@@ -1,0 +1,7 @@
+PASS isolated_voice_start_and_sparse_loss_do_not_collapse_hd
+PASS healthy_twenty_five_fps_with_sparse_loss_recovers_in_bounded_time
+PASS sustained_twenty_percent_loss_lowers_picture
+PASS sustained_audio_pressure_still_protects_sound
+PeopleAdaptationRecoveryProbe: runtime asserts 8
+PeopleAdaptationRecoveryProbe: ct-verified 0
+PeopleAdaptationRecoveryProbe: 4 passed, 0 failed, 4 total
